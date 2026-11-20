@@ -1,0 +1,34 @@
+{
+  "lcId": 22,
+  "slug": "generate-parentheses",
+  "title": "22. 括号生成",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringBuilder input = new StringBuilder();\n        String line;\n        while ((line = br.readLine()) != null) {\n            input.append(line).append(' ');\n        }\n        StringTokenizer st = new StringTokenizer(input.toString());\n        if (!st.hasMoreTokens()) return;\n        int n = Integer.parseInt(st.nextToken().trim());\n        List<String> ans = new Solution().generateParenthesis(n);\n        List<String> res = new ArrayList<>();\n        if (ans != null) {\n            for (String s : ans) {\n                if (s != null) res.add(s);\n            }\n        }\n        Collections.sort(res);\n        StringBuilder sb = new StringBuilder();\n        for (String s : res) {\n            sb.append(s).append('\\n');\n        }\n        System.out.print(sb);\n    }\n}\n",
+      "starter": "class Solution {\n    public List<String> generateParenthesis(int n) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public List<String> generateParenthesis(int n) {\n        List<String> res = new ArrayList<>();\n        if (n <= 0) return res;\n        char[] cur = new char[2 * n];\n        backtrack(res, cur, 0, 0, 0, n);\n        return res;\n    }\n\n    private void backtrack(List<String> res, char[] cur, int idx, int open, int close, int n) {\n        if (idx == 2 * n) {\n            res.add(new String(cur));\n            return;\n        }\n        if (open < n) {\n            cur[idx] = '(';\n            backtrack(res, cur, idx + 1, open + 1, close, n);\n        }\n        if (close < open) {\n            cur[idx] = ')';\n            backtrack(res, cur, idx + 1, open, close + 1, n);\n        }\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "data = sys.stdin.read().split()\nn = int(data[0])\nans = Solution().generateParenthesis(n)\nfor s in sorted(ans):\n    print(s)\n",
+      "starter": "class Solution:\n    def generateParenthesis(self, n: int) -> List[str]:\n        return []\n",
+      "reference": "class Solution:\n    def generateParenthesis(self, n: int) -> List[str]:\n        res = []\n        path = []\n\n        def backtrack(open_cnt: int, close_cnt: int) -> None:\n            if len(path) == 2 * n:\n                res.append(''.join(path))\n                return\n            if open_cnt < n:\n                path.append('(')\n                backtrack(open_cnt + 1, close_cnt)\n                path.pop()\n            if close_cnt < open_cnt:\n                path.append(')')\n                backtrack(open_cnt, close_cnt + 1)\n                path.pop()\n\n        if n > 0:\n            backtrack(0, 0)\n        return res\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8');\nconst __tokens = __data.trim().split(/\\s+/).filter(function (t) { return t.length > 0; });\nconst n = parseInt(__tokens[0], 10);\nlet __ans = generateParenthesis(n);\nif (!Array.isArray(__ans)) __ans = [];\n__ans = __ans.slice().sort();\nif (__ans.length > 0) {\n    console.log(__ans.join('\\n'));\n}\n",
+      "starter": "var generateParenthesis = function(n) {\n    return [];\n};\n",
+      "reference": "var generateParenthesis = function(n) {\n    var res = [];\n    var path = [];\n    var total = 2 * n;\n    var backtrack = function(open, close) {\n        if (path.length === total) {\n            res.push(path.join(''));\n            return;\n        }\n        if (open < n) {\n            path.push('(');\n            backtrack(open + 1, close);\n            path.pop();\n        }\n        if (close < open) {\n            path.push(')');\n            backtrack(open, close + 1);\n            path.pop();\n        }\n    };\n    backtrack(0, 0);\n    return res;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

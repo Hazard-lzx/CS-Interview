@@ -1,0 +1,7 @@
+# Maven 构建产物（容器内 mvn package 重新生成）
+**/target/
+
+# IDE / 日志
+.idea/
+*.log
+Thumbs.db

@@ -1,0 +1,34 @@
+{
+  "lcId": 1143,
+  "slug": "longest-common-subsequence",
+  "title": "1143. 最长公共子序列",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line1 = br.readLine();\n        String line2 = br.readLine();\n        String text1 = line1 == null ? \"\" : line1.trim();\n        String text2 = line2 == null ? \"\" : line2.trim();\n        int ans = new Solution().longestCommonSubsequence(text1, text2);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int longestCommonSubsequence(String text1, String text2) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public int longestCommonSubsequence(String text1, String text2) {\n        int n = text1.length(), m = text2.length();\n        if (n == 0 || m == 0) return 0;\n        int[] prev = new int[m + 1];\n        int[] cur = new int[m + 1];\n        for (int i = 1; i <= n; i++) {\n            char c1 = text1.charAt(i - 1);\n            cur[0] = 0;\n            for (int j = 1; j <= m; j++) {\n                if (c1 == text2.charAt(j - 1)) {\n                    cur[j] = prev[j - 1] + 1;\n                } else {\n                    cur[j] = Math.max(prev[j], cur[j - 1]);\n                }\n            }\n            int[] tmp = prev;\n            prev = cur;\n            cur = tmp;\n        }\n        return prev[m];\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split('\\n')\n    text1 = data[0].strip() if len(data) > 0 else ''\n    text2 = data[1].strip() if len(data) > 1 else ''\n    ans = Solution().longestCommonSubsequence(text1, text2)\n    print(ans)\n\n\n_main()\n",
+      "starter": "class Solution:\n    def longestCommonSubsequence(self, text1: str, text2: str) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def longestCommonSubsequence(self, text1: str, text2: str) -> int:\n        n, m = len(text1), len(text2)\n        if n == 0 or m == 0:\n            return 0\n        prev = [0] * (m + 1)\n        for i in range(1, n + 1):\n            cur = [0] * (m + 1)\n            c1 = text1[i - 1]\n            for j in range(1, m + 1):\n                if c1 == text2[j - 1]:\n                    cur[j] = prev[j - 1] + 1\n                else:\n                    a = prev[j]\n                    b = cur[j - 1]\n                    cur[j] = a if a >= b else b\n            prev = cur\n        return prev[m]\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8').split(/\\r?\\n/);\nconst text1 = (__data[0] !== undefined ? __data[0] : '').trim();\nconst text2 = (__data[1] !== undefined ? __data[1] : '').trim();\nconst __ans = longestCommonSubsequence(text1, text2);\nconsole.log(__ans);\n",
+      "starter": "var longestCommonSubsequence = function(text1, text2) {\n    return 0;\n};\n",
+      "reference": "var longestCommonSubsequence = function(text1, text2) {\n    var n = text1.length, m = text2.length;\n    if (n === 0 || m === 0) return 0;\n    var prev = new Array(m + 1).fill(0);\n    var cur = new Array(m + 1).fill(0);\n    for (var i = 1; i <= n; i++) {\n        cur[0] = 0;\n        var c1 = text1.charAt(i - 1);\n        for (var j = 1; j <= m; j++) {\n            if (c1 === text2.charAt(j - 1)) {\n                cur[j] = prev[j - 1] + 1;\n            } else {\n                cur[j] = prev[j] > cur[j - 1] ? prev[j] : cur[j - 1];\n            }\n        }\n        var tmp = prev;\n        prev = cur;\n        cur = tmp;\n    }\n    return prev[m];\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

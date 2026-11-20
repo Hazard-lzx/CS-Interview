@@ -1,0 +1,34 @@
+{
+  "lcId": 240,
+  "slug": "search-a-2d-matrix-ii",
+  "title": "240. 搜索二维矩阵 II",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nsys.setrecursionlimit(100000)\n",
+      "driver": "import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    m = int(data[idx]); idx += 1\n    n = int(data[idx]); idx += 1\n    matrix = []\n    for _ in range(m):\n        row = []\n        for _ in range(n):\n            row.append(int(data[idx])); idx += 1\n        matrix.append(row)\n    target = int(data[idx]); idx += 1\n    ans = Solution().searchMatrix(matrix, target)\n    print(\"true\" if ans else \"false\")\n\nif __name__ == \"__main__\":\n    main()\n",
+      "starter": "class Solution:\n    def searchMatrix(self, matrix, target):\n        return False\n",
+      "reference": "class Solution:\n    def searchMatrix(self, matrix, target):\n        if not matrix or not matrix[0]:\n            return False\n        m = len(matrix)\n        n = len(matrix[0])\n        i = 0\n        j = n - 1\n        while i < m and j >= 0:\n            if matrix[i][j] == target:\n                return True\n            elif matrix[i][j] > target:\n                j -= 1\n            else:\n                i += 1\n        return False\n",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringTokenizer st = new StringTokenizer(br.readLine());\n        int m = Integer.parseInt(st.nextToken());\n        int n = Integer.parseInt(st.nextToken());\n        int[][] matrix = new int[m][n];\n        for (int i = 0; i < m; i++) {\n            for (int j = 0; j < n; j++) {\n                while (!st.hasMoreTokens()) st = new StringTokenizer(br.readLine());\n                matrix[i][j] = Integer.parseInt(st.nextToken());\n            }\n        }\n        while (!st.hasMoreTokens()) st = new StringTokenizer(br.readLine());\n        int target = Integer.parseInt(st.nextToken());\n        boolean ans = new Solution().searchMatrix(matrix, target);\n        System.out.println(ans ? \"true\" : \"false\");\n    }\n}",
+      "starter": "class Solution {\n    public boolean searchMatrix(int[][] matrix, int target) {\n        return false;\n    }\n}",
+      "reference": "class Solution {\n    public boolean searchMatrix(int[][] matrix, int target) {\n        if (matrix == null || matrix.length == 0 || matrix[0].length == 0) return false;\n        int m = matrix.length;\n        int n = matrix[0].length;\n        int i = 0;\n        int j = n - 1;\n        while (i < m && j >= 0) {\n            int v = matrix[i][j];\n            if (v == target) return true;\n            else if (v > target) j--;\n            else i++;\n        }\n        return false;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).filter(Boolean);\nif (data.length > 0) {\n    let idx = 0;\n    const m = parseInt(data[idx++], 10);\n    const n = parseInt(data[idx++], 10);\n    const matrix = [];\n    for (let i = 0; i < m; i++) {\n        const row = [];\n        for (let j = 0; j < n; j++) {\n            row.push(parseInt(data[idx++], 10));\n        }\n        matrix.push(row);\n    }\n    const target = parseInt(data[idx++], 10);\n    const ans = searchMatrix(matrix, target);\n    console.log(ans ? 'true' : 'false');\n}\n",
+      "starter": "var searchMatrix = function(matrix, target) {\n\n};\n",
+      "reference": "var searchMatrix = function(matrix, target) {\n    const m = matrix.length;\n    if (m === 0) return false;\n    const n = matrix[0].length;\n    let r = 0;\n    let c = n - 1;\n    while (r < m && c >= 0) {\n        const val = matrix[r][c];\n        if (val === target) return true;\n        if (val > target) {\n            c--;\n        } else {\n            r++;\n        }\n    }\n    return false;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

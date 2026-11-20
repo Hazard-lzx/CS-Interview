@@ -1,0 +1,34 @@
+{
+  "lcId": 31,
+  "slug": "next-permutation",
+  "title": "31. 下一个排列",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        if (in.nextToken() == StreamTokenizer.TT_EOF) return;\n        int n = (int) in.nval;\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        new Solution().nextPermutation(nums);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(nums[i]);\n        }\n        System.out.println(sb);\n    }\n}\n",
+      "starter": "class Solution {\n    public void nextPermutation(int[] nums) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public void nextPermutation(int[] nums) {\n        int n = nums.length;\n        int i = n - 2;\n        while (i >= 0 && nums[i] >= nums[i + 1]) i--;\n        if (i >= 0) {\n            int j = n - 1;\n            while (nums[j] <= nums[i]) j--;\n            int tmp = nums[i];\n            nums[i] = nums[j];\n            nums[j] = tmp;\n        }\n        int l = i + 1, r = n - 1;\n        while (l < r) {\n            int tmp = nums[l];\n            nums[l] = nums[r];\n            nums[r] = tmp;\n            l++;\n            r--;\n        }\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import *\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    n = int(data[idx]); idx += 1\n    nums = [int(data[idx + i]) for i in range(n)]\n    idx += n\n    Solution().nextPermutation(nums)\n    sys.stdout.write(' '.join(map(str, nums)) + '\\n')\n\n_main()\n",
+      "starter": "class Solution:\n    def nextPermutation(self, nums: List[int]) -> None:\n        \"\"\"\n        Do not return anything, modify nums in-place instead.\n        \"\"\"\n        return None\n",
+      "reference": "class Solution:\n    def nextPermutation(self, nums: List[int]) -> None:\n        n = len(nums)\n        i = n - 2\n        while i >= 0 and nums[i] >= nums[i + 1]:\n            i -= 1\n        if i >= 0:\n            j = n - 1\n            while nums[j] <= nums[i]:\n                j -= 1\n            nums[i], nums[j] = nums[j], nums[i]\n        left, right = i + 1, n - 1\n        while left < right:\n            nums[left], nums[right] = nums[right], nums[left]\n            left += 1\n            right -= 1\n        return None\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__data[__idx++], 10);\nconst nums = [];\nfor (let i = 0; i < n; i++) {\n    nums.push(parseInt(__data[__idx++], 10));\n}\nnextPermutation(nums);\nconsole.log(nums.join(' '));\n",
+      "starter": "var nextPermutation = function(nums) {\n\n};\n",
+      "reference": "var nextPermutation = function(nums) {\n    const n = nums.length;\n    let i = n - 2;\n    while (i >= 0 && nums[i] >= nums[i + 1]) {\n        i--;\n    }\n    if (i >= 0) {\n        let j = n - 1;\n        while (j > i && nums[j] <= nums[i]) {\n            j--;\n        }\n        const tmp = nums[i];\n        nums[i] = nums[j];\n        nums[j] = tmp;\n    }\n    let l = i + 1, r = n - 1;\n    while (l < r) {\n        const tmp = nums[l];\n        nums[l] = nums[r];\n        nums[r] = tmp;\n        l++;\n        r--;\n    }\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

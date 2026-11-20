@@ -1,0 +1,81 @@
+server:
+  port: 8083
+
+spring:
+  # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
+  # （不入 git，换机器/重新克隆需重建，缺失时占位符无法解析、启动直接报错）
+  # 生产部署：SPRING_PROFILES_ACTIVE=prod，用同名环境变量注入
+  profiles:
+    active: dev
+  application:
+    name: interview-interview
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 参数（utf8/时区/allowPublicKeyRetrieval）写在 dev 的完整 JDBC URL 里，勿省略
+    url: ${MYSQL_URL}
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR}
+  # Kafka：报告生成请求（ai.report.generate，m7-4）+ 判题结果回填（judge.result，M8）
+  # producer fire-and-forget，broker 不可达时快速失败仅告警（报告停留生成中，M7 上下文包 §3.3 降级语义）
+  kafka:
+    bootstrap-servers: ${KAFKA_ADDR}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        # broker 不可达时元数据等待上限（默认 60s 会拖垮 SSE 桥接线程的异步回调）
+        max.block.ms: 5000
+    consumer:
+      group-id: interview-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      # 回填落库成功才提交位移，避免消费丢失
+      ack-mode: manual
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+# 服务间共享密钥（internal 接口校验与调用 user /internal 的 X-Internal-Token）
+internal-token: ${INTERNAL_TOKEN}
+
+# 组卷调 question 服务（/api/questions/random）。留空走 Nacos 服务发现，
+# 本机联调可显式指定 http://127.0.0.1:8082
+question:
+  service:
+    url: ${QUESTION_SERVICE_URL:}
+
+# 判题提交调 judge 服务（/api/judge/submissions）。留空走 Nacos 服务发现，
+# 本机联调可显式指定 http://127.0.0.1:8084
+judge:
+  service:
+    url: ${JUDGE_SERVICE_URL:}
+
+# BYOK 解析调 user 服务（/internal/keys/resolve）。留空走 Nacos 服务发现
+user:
+  service:
+    url: ${USER_SERVICE_URL:}
+
+# ai-service 面试编排（内网直连，不经网关，X-Internal-Token 鉴权）
+ai-service:
+  base-url: ${AI_SERVICE_URL}
+  read-timeout: 30s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.csinterview: debug

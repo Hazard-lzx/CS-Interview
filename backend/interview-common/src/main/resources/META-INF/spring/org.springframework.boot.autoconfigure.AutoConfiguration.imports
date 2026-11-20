@@ -1,0 +1,2 @@
+com.csinterview.common.config.CommonCoreAutoConfiguration
+com.csinterview.common.exception.CommonWebAutoConfiguration

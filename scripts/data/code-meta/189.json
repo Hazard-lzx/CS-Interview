@@ -1,0 +1,34 @@
+{
+  "lcId": 189,
+  "slug": "rotate-array",
+  "title": "189. 轮转数组",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringTokenizer st = new StringTokenizer(br.readLine());\n        int n = Integer.parseInt(st.nextToken());\n        int k = Integer.parseInt(st.nextToken());\n        int[] nums = new int[n];\n        int idx = 0;\n        String line;\n        while (idx < n && (line = br.readLine()) != null) {\n            StringTokenizer st2 = new StringTokenizer(line);\n            while (idx < n && st2.hasMoreTokens()) {\n                nums[idx++] = Integer.parseInt(st2.nextToken());\n            }\n        }\n        new Solution().rotate(nums, k);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(nums[i]);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+      "starter": "class Solution {\n    public void rotate(int[] nums, int k) {\n\n    }\n}",
+      "reference": "class Solution {\n    public void rotate(int[] nums, int k) {\n        int n = nums.length;\n        k %= n;\n        if (k == 0) return;\n        reverse(nums, 0, n - 1);\n        reverse(nums, 0, k - 1);\n        reverse(nums, k, n - 1);\n    }\n\n    private void reverse(int[] nums, int l, int r) {\n        while (l < r) {\n            int t = nums[l];\n            nums[l] = nums[r];\n            nums[r] = t;\n            l++;\n            r--;\n        }\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).filter(Boolean);\nlet idx = 0;\nconst n = parseInt(data[idx++], 10);\nconst k = parseInt(data[idx++], 10);\nconst nums = [];\nfor (let i = 0; i < n; i++) {\n    nums.push(parseInt(data[idx++], 10));\n}\nrotate(nums, k);\nconsole.log(nums.join(' '));\n",
+      "starter": "var rotate = function(nums, k) {\n    \n};",
+      "reference": "var rotate = function(nums, k) {\n    const n = nums.length;\n    k %= n;\n    const reverse = (l, r) => {\n        while (l < r) {\n            const temp = nums[l];\n            nums[l] = nums[r];\n            nums[r] = temp;\n            l++;\n            r--;\n        }\n    };\n    reverse(0, n - 1);\n    reverse(0, k - 1);\n    reverse(k, n - 1);\n};",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\nsys.setrecursionlimit(100000)\n",
+      "driver": "def main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    k = int(data[1])\n    nums = [int(x) for x in data[2:2 + n]]\n    Solution().rotate(nums, k)\n    print(' '.join(str(x) for x in nums))\n\nmain()\n",
+      "starter": "class Solution:\n    def rotate(self, nums: List[int], k: int) -> None:\n        pass\n",
+      "reference": "class Solution:\n    def rotate(self, nums: List[int], k: int) -> None:\n        n = len(nums)\n        k %= n\n        nums[:] = nums[::-1]\n        nums[:k] = nums[:k][::-1]\n        nums[k:] = nums[k:][::-1]\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

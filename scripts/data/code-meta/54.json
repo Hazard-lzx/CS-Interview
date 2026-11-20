@@ -1,0 +1,34 @@
+{
+  "lcId": 54,
+  "slug": "spiral-matrix",
+  "title": "54. 螺旋矩阵",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        if (!sc.hasNextInt()) return;\n        int m = sc.nextInt();\n        int n = sc.nextInt();\n        int[][] matrix = new int[m][n];\n        for (int i = 0; i < m; i++) {\n            for (int j = 0; j < n; j++) {\n                matrix[i][j] = sc.nextInt();\n            }\n        }\n        List<Integer> ans = new Solution().spiralOrder(matrix);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < ans.size(); i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(ans.get(i));\n        }\n        System.out.println(sb.toString());\n    }\n}",
+      "starter": "class Solution {\n    public List<Integer> spiralOrder(int[][] matrix) {\n        return new ArrayList<>();\n    }\n}",
+      "reference": "class Solution {\n    public List<Integer> spiralOrder(int[][] matrix) {\n        List<Integer> res = new ArrayList<>();\n        if (matrix == null || matrix.length == 0 || matrix[0].length == 0) return res;\n        int m = matrix.length;\n        int n = matrix[0].length;\n        int top = 0, bottom = m - 1, left = 0, right = n - 1;\n        while (top <= bottom && left <= right) {\n            for (int j = left; j <= right; j++) {\n                res.add(matrix[top][j]);\n            }\n            top++;\n            for (int i = top; i <= bottom; i++) {\n                res.add(matrix[i][right]);\n            }\n            right--;\n            if (top <= bottom) {\n                for (int j = right; j >= left; j--) {\n                    res.add(matrix[bottom][j]);\n                }\n                bottom--;\n            }\n            if (left <= right) {\n                for (int i = bottom; i >= top; i--) {\n                    res.add(matrix[i][left]);\n                }\n                left++;\n            }\n        }\n        return res;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nsys.setrecursionlimit(100000)",
+      "driver": "data = sys.stdin.read().split()\nif data:\n    m = int(data[0])\n    n = int(data[1])\n    idx = 2\n    matrix = []\n    for _ in range(m):\n        row = []\n        for _ in range(n):\n            row.append(int(data[idx]))\n            idx += 1\n        matrix.append(row)\n    ans = Solution().spiralOrder(matrix)\n    print(' '.join(map(str, ans)))",
+      "starter": "class Solution:\n    def spiralOrder(self, matrix):\n        return []",
+      "reference": "class Solution:\n    def spiralOrder(self, matrix):\n        if not matrix or not matrix[0]:\n            return []\n        m, n = len(matrix), len(matrix[0])\n        res = []\n        top, bottom, left, right = 0, m - 1, 0, n - 1\n        while top <= bottom and left <= right:\n            for j in range(left, right + 1):\n                res.append(matrix[top][j])\n            top += 1\n            for i in range(top, bottom + 1):\n                res.append(matrix[i][right])\n            right -= 1\n            if top <= bottom:\n                for j in range(right, left - 1, -1):\n                    res.append(matrix[bottom][j])\n                bottom -= 1\n            if left <= right:\n                for i in range(bottom, top - 1, -1):\n                    res.append(matrix[i][left])\n                left += 1\n        return res",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const data = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nlet idx = 0;\nconst m = data[idx++];\nconst n = data[idx++];\nconst matrix = [];\nfor (let i = 0; i < m; i++) {\n    const row = [];\n    for (let j = 0; j < n; j++) row.push(data[idx++]);\n    matrix.push(row);\n}\nconst ans = spiralOrder(matrix);\nconsole.log(ans.join(' '));",
+      "starter": "var spiralOrder = function(matrix) {\n    return [];\n};",
+      "reference": "var spiralOrder = function(matrix) {\n    const res = [];\n    if (!matrix || matrix.length === 0) return res;\n    let top = 0, bottom = matrix.length - 1;\n    let left = 0, right = matrix[0].length - 1;\n    while (top <= bottom && left <= right) {\n        for (let j = left; j <= right; j++) res.push(matrix[top][j]);\n        top++;\n        for (let i = top; i <= bottom; i++) res.push(matrix[i][right]);\n        right--;\n        if (top <= bottom) {\n            for (let j = right; j >= left; j--) res.push(matrix[bottom][j]);\n            bottom--;\n        }\n        if (left <= right) {\n            for (let i = bottom; i >= top; i--) res.push(matrix[i][left]);\n            left++;\n        }\n    }\n    return res;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

@@ -1,0 +1,188 @@
+[
+  {
+    "lcId": 35,
+    "slug": "search-insert-position",
+    "title": "35. 搜索插入位置",
+    "difficulty": 1,
+    "tags": ["二分查找"],
+    "content": "给定一个排序数组和一个目标值，在数组中找到目标值，并返回其索引。如果目标值不存在于数组中，返回它将会被按顺序插入的位置。\n\n请必须使用时间复杂度为 O(log n) 的算法。\n\n示例 1：\n输入：nums = [1,3,5,6], target = 5\n输出：2\n\n示例 2：\n输入：nums = [1,3,5,6], target = 2\n输出：1\n\n数据范围：1 <= nums.length <= 10^4，-10^4 <= nums[i] <= 10^4，nums 为无重复元素的升序排列数组，-10^4 <= target <= 10^4。\n\n【IO 约定】输入：第一行为 n 和 target，第二行为 n 个升序整数。输出：插入位置下标。",
+    "testCases": [
+      {"input": "4 5\n1 3 5 6", "output": "2", "sample": true},
+      {"input": "4 2\n1 3 5 6", "output": "1", "sample": true},
+      {"input": "4 7\n1 3 5 6", "output": "4", "sample": true},
+      {"input": "4 0\n1 3 5 6", "output": "0", "sample": true}
+    ]
+  },
+  {
+    "lcId": 74,
+    "slug": "search-a-2d-matrix",
+    "title": "74. 搜索二维矩阵",
+    "difficulty": 2,
+    "tags": ["二分查找", "数组与双指针"],
+    "content": "给你一个满足下述两条属性的 m x n 整数矩阵：\n- 每行中的整数从左到右按非严格递增顺序排列；\n- 每行的第一个整数大于前一行的最后一个整数。\n\n给你一个整数 target，如果 target 在矩阵中，返回 true；否则，返回 false。\n\n示例 1：\n输入：matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3\n输出：true\n\n示例 2：\n输入：matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 13\n输出：false\n\n数据范围：m == matrix.length，n == matrix[0].length，1 <= m, n <= 100，-10^4 <= matrix[i][j], target <= 10^4。\n\n【IO 约定】输入：第一行为 m 和 n，随后 m 行矩阵，最后一行为 target。输出：true 或 false。",
+    "testCases": [
+      {"input": "3 4\n1 3 5 7\n10 11 16 20\n23 30 34 60\n3", "output": "true", "sample": true},
+      {"input": "3 4\n1 3 5 7\n10 11 16 20\n23 30 34 60\n13", "output": "false", "sample": true},
+      {"input": "1 1\n1\n2", "output": "false", "sample": false}
+    ]
+  },
+  {
+    "lcId": 34,
+    "slug": "find-first-and-last-position-of-element-in-sorted-array",
+    "title": "34. 在排序数组中查找元素的第一个和最后一个位置",
+    "difficulty": 2,
+    "tags": ["二分查找"],
+    "content": "给你一个按照非递减顺序排列的整数数组 nums，和一个目标值 target。请你找出给定目标值在数组中的开始位置和结束位置。\n\n如果数组中不存在目标值 target，返回 [-1, -1]。你必须设计并实现时间复杂度为 O(log n) 的算法解决此问题。\n\n示例 1：\n输入：nums = [5,7,7,8,8,10], target = 8\n输出：[3,4]\n\n示例 2：\n输入：nums = [5,7,7,8,8,10], target = 6\n输出：[-1,-1]\n\n数据范围：0 <= nums.length <= 10^5，-10^9 <= nums[i] <= 10^9，nums 是一个非递减数组，-10^9 <= target <= 10^9。\n\n【IO 约定】输入：第一行为 n 和 target，第二行为 n 个非递减整数。输出：开始和结束下标（空格分隔）；不存在输出 -1 -1。",
+    "testCases": [
+      {"input": "6 8\n5 7 7 8 8 10", "output": "3 4", "sample": true},
+      {"input": "6 6\n5 7 7 8 8 10", "output": "-1 -1", "sample": true},
+      {"input": "1 0\n0", "output": "0 0", "sample": false}
+    ]
+  },
+  {
+    "lcId": 33,
+    "slug": "search-in-rotated-sorted-array",
+    "title": "33. 搜索旋转排序数组",
+    "difficulty": 2,
+    "tags": ["二分查找"],
+    "content": "整数数组 nums 按升序排列，数组中的值互不相同。\n\n在传递给函数之前，nums 在预先未知的某个下标 k（0 <= k < nums.length）上进行了旋转，使数组变为 [nums[k], nums[k+1], ..., nums[n-1], nums[0], nums[1], ..., nums[k-1]]。例如，[0,1,2,4,5,6,7] 在下标 3 处经旋转后可能变为 [4,5,6,7,0,1,2]。\n\n给你旋转后的数组 nums 和一个整数 target，如果 nums 中存在这个目标值，则返回它的下标，否则返回 -1。你必须设计一个时间复杂度为 O(log n) 的算法解决此问题。\n\n示例 1：\n输入：nums = [4,5,6,7,0,1,2], target = 0\n输出：4\n\n示例 2：\n输入：nums = [4,5,6,7,0,1,2], target = 3\n输出：-1\n\n数据范围：1 <= nums.length <= 5000，-10^4 <= nums[i] <= 10^4，nums 中的每个值都独一无二，题目数据保证 nums 在预先未知的某个下标上进行了旋转，-10^4 <= target <= 10^4。\n\n【IO 约定】输入：第一行为 n 和 target，第二为数组。输出：target 的下标或 -1。",
+    "testCases": [
+      {"input": "7 0\n4 5 6 7 0 1 2", "output": "4", "sample": true},
+      {"input": "7 3\n4 5 6 7 0 1 2", "output": "-1", "sample": true},
+      {"input": "2 1\n3 1", "output": "1", "sample": false},
+      {"input": "1 1\n1", "output": "0", "sample": false}
+    ]
+  },
+  {
+    "lcId": 153,
+    "slug": "find-minimum-in-rotated-sorted-array",
+    "title": "153. 寻找旋转排序数组中的最小值",
+    "difficulty": 2,
+    "tags": ["二分查找"],
+    "content": "已知一个长度为 n 的数组，在预先排序的条件下进行了旋转，即数组被分割成一个或多个子序列后重新拼接。\n\n给你一个元素值互不相同的数组 nums，它原来是一个升序排列的数组，并按上述情形进行了多次旋转。请你找出并返回数组中的最小元素。\n\n你必须设计一个时间复杂度为 O(log n) 的算法解决此问题。\n\n示例 1：\n输入：nums = [3,4,5,1,2]\n输出：1\n\n示例 2：\n输入：nums = [4,5,6,7,0,1,2]\n输出：0\n\n数据范围：n == nums.length，1 <= n <= 5000，-5000 <= nums[i] <= 5000，nums 中的所有整数互不相同，nums 原来是一个升序排序的数组，并进行了 1 至 n 次旋转。\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：最小值。",
+    "testCases": [
+      {"input": "5\n3 4 5 1 2", "output": "1", "sample": true},
+      {"input": "7\n4 5 6 7 0 1 2", "output": "0", "sample": true},
+      {"input": "4\n11 13 15 17", "output": "11", "sample": false}
+    ]
+  },
+  {
+    "lcId": 4,
+    "slug": "median-of-two-sorted-arrays",
+    "title": "4. 寻找两个正序数组的中位数",
+    "difficulty": 3,
+    "tags": ["二分查找"],
+    "content": "给定两个大小分别为 m 和 n 的正序（从小到大）数组 nums1 和 nums2。请你找出并返回这两个正序数组的中位数。\n\n算法的时间复杂度应该为 O(log (m+n))。\n\n示例 1：\n输入：nums1 = [1,3], nums2 = [2]\n输出：2.00000\n解释：合并数组 = [1,2,3]，中位数 2。\n\n示例 2：\n输入：nums1 = [1,2], nums2 = [3,4]\n输出：2.50000\n解释：合并数组 = [1,2,3,4]，中位数 (2 + 3) / 2 = 2.5。\n\n数据范围：nums1.length == m，nums2.length == n，0 <= m <= 1000，0 <= n <= 1000，1 <= m + n <= 2000，-10^6 <= nums1[i], nums2[i] <= 10^6。\n\n【IO 约定】输入：第一行为 n 和 m，第二、三行为两个正序数组（空数组对应空行）。输出：中位数，保留一位小数。",
+    "testCases": [
+      {"input": "2 1\n1 3\n2", "output": "2.0", "sample": true},
+      {"input": "2 2\n1 2\n3 4", "output": "2.5", "sample": true},
+      {"input": "0 1\n\n1", "output": "1.0", "sample": false}
+    ]
+  },
+  {
+    "lcId": 20,
+    "slug": "valid-parentheses",
+    "title": "20. 有效的括号",
+    "difficulty": 1,
+    "tags": ["栈与队列"],
+    "content": "给定一个只包括 '('，')'，'{'，'}'，'['，']' 的字符串 s，判断字符串是否有效。\n\n有效字符串需满足：\n- 左括号必须用相同类型的右括号闭合；\n- 左括号必须以正确的顺序闭合；\n- 每个右括号都有一个对应的相同类型的左括号。\n\n示例 1：\n输入：s = \"()\"\n输出：true\n\n示例 2：\n输入：s = \"()[]{}\"\n输出：true\n\n示例 3：\n输入：s = \"(]\"\n输出：false\n\n数据范围：1 <= s.length <= 10^4，s 仅由括号 '()[]{}' 组成。\n\n【IO 约定】输入：一行括号串。输出：true 或 false。",
+    "testCases": [
+      {"input": "()", "output": "true", "sample": true},
+      {"input": "()[]{}", "output": "true", "sample": true},
+      {"input": "(]", "output": "false", "sample": true},
+      {"input": "([)]", "output": "false", "sample": false}
+    ]
+  },
+  {
+    "lcId": 155,
+    "slug": "min-stack",
+    "title": "155. 最小栈",
+    "difficulty": 2,
+    "tags": ["栈与队列"],
+    "content": "设计一个支持 push、pop、top 操作，并能在常数时间内检索到最小元素的栈。\n\n实现 MinStack 类：\n- MinStack() 初始化堆栈对象；\n- void push(int val) 将元素val推入堆栈；\n- void pop() 删除堆栈顶部的元素；\n- int top() 获取堆栈顶部的元素；\n- int getMin() 获取堆栈中的最小元素。\n\n示例 1：\n输入：[\"MinStack\",\"push\",\"push\",\"push\",\"getMin\",\"pop\",\"top\",\"getMin\"]\n[[],[-2],[0],[-3],[],[],[],[]]\n输出：[null,null,null,null,-3,null,0,-2]\n解释：MinStack minStack = new MinStack()；minStack.push(-2)；minStack.push(0)；minStack.push(-3)；minStack.getMin() --> 返回 -3；minStack.pop()；minStack.top() --> 返回 0；minStack.getMin() --> 返回 -2。\n\n数据范围：-2^31 <= val <= 2^31 - 1，pop、top 和 getMin 操作总是在非空栈上调用，push、pop、top 和 getMin 最多被调用 3 * 10^4 次。\n\n【IO 约定】输入：第一行为 q（操作数），随后 q 行为操作：push v、pop、top 或 getmin。输出：每个 top / getmin 的结果各一行。",
+    "testCases": [
+      {"input": "7\npush -2\npush 0\npush -3\ngetmin\npop\ntop\ngetmin", "output": "-3\n0\n-2", "sample": true},
+      {"input": "3\npush 1\ntop\ngetmin", "output": "1\n1", "sample": false},
+      {"input": "8\npush 2\npush 1\npush 3\ngetmin\npop\ngetmin\npop\ngetmin", "output": "1\n1\n2", "sample": false}
+    ]
+  },
+  {
+    "lcId": 394,
+    "slug": "decode-string",
+    "title": "394. 字符串解码",
+    "difficulty": 2,
+    "tags": ["栈与队列", "字符串算法"],
+    "content": "给定一个经过编码的字符串，返回它解码后的字符串。\n\n编码规则为：k[encoded_string]，表示其中方括号内部的 encoded_string 正好重复 k 次。注意 k 保证为正整数。\n\n你可以认为输入字符串总是有效的；输入字符串中没有额外的空格，且输入的方括号总是符合格式要求的。\n\n此外，你可以认为原始数据不包含数字，所有的数字只表示重复的次数 k，例如不会出现像 3a 或 2[4] 的输入。\n\n示例 1：\n输入：s = \"3[a]2[bc]\"\n输出：\"aaabcbc\"\n\n示例 2：\n输入：s = \"3[a2[c]]\"\n输出：\"accaccacc\"\n\n示例 3：\n输入：s = \"2[abc]3[cd]ef\"\n输出：\"abcabccdcdcdef\"\n\n数据范围：1 <= s.length <= 30，s 由小写英文字母、数字和方括号 '[]' 组成，s 保证是一个有效的输入，题目数据中所有整数的取值范围为 [1, 300]。\n\n【IO 约定】输入：一行编码串。输出：一行解码结果。",
+    "testCases": [
+      {"input": "3[a]2[bc]", "output": "aaabcbc", "sample": true},
+      {"input": "3[a2[c]]", "output": "accaccacc", "sample": true},
+      {"input": "2[abc]3[cd]ef", "output": "abcabccdcdcdef", "sample": true},
+      {"input": "abc3[cd]xyz", "output": "abccdcdcdxyz", "sample": false}
+    ]
+  },
+  {
+    "lcId": 739,
+    "slug": "daily-temperatures",
+    "title": "739. 每日温度",
+    "difficulty": 2,
+    "tags": ["栈与队列"],
+    "content": "给定一个整数数组 temperatures，表示每天的温度，返回一个数组 answer，其中 answer[i] 是指对于第 i 天，下一个更高温度出现在几天后。如果气温在这之后都不会升高，请在该位置用 0 来代替。\n\n示例 1：\n输入：temperatures = [73,74,75,71,69,72,76,73]\n输出：[1,1,4,2,1,1,0,0]\n\n示例 2：\n输入：temperatures = [30,40,50,60]\n输出：[1,1,1,0]\n\n数据范围：1 <= temperatures.length <= 10^5，30 <= temperatures[i] <= 100。\n\n【IO 约定】输入：第一行为 n，第二为每天温度。输出：n 个整数（空格分隔）。",
+    "testCases": [
+      {"input": "8\n73 74 75 71 69 72 76 73", "output": "1 1 4 2 1 1 0 0", "sample": true},
+      {"input": "4\n30 40 50 60", "output": "1 1 1 0", "sample": true},
+      {"input": "1\n30", "output": "0", "sample": false}
+    ]
+  },
+  {
+    "lcId": 84,
+    "slug": "largest-rectangle-in-histogram",
+    "title": "84. 柱状图中最大的矩形",
+    "difficulty": 3,
+    "tags": ["栈与队列"],
+    "content": "给定 n 个非负整数，用来表示柱状图中各个柱子的高度。每个柱子彼此相邻，且宽度为 1。求在该柱状图中，能够勾勒出来的矩形的最大面积。\n\n示例 1：\n输入：heights = [2,1,5,6,2,3]\n输出：10\n解释：最大的矩形为图中红色区域，面积为 10。\n\n示例 2：\n输入：heights = [2,4]\n输出：4\n\n数据范围：1 <= heights.length <= 10^5，0 <= heights[i] <= 10^4。\n\n【IO 约定】输入：第一行为 n，第二为柱子高度。输出：最大矩形面积。",
+    "testCases": [
+      {"input": "6\n2 1 5 6 2 3", "output": "10", "sample": true},
+      {"input": "2\n2 4", "output": "4", "sample": true},
+      {"input": "1\n2", "output": "2", "sample": false}
+    ]
+  },
+  {
+    "lcId": 215,
+    "slug": "kth-largest-element-in-an-array",
+    "title": "215. 数组中的第K个最大元素",
+    "difficulty": 2,
+    "tags": ["堆与优先队列"],
+    "content": "给定整数数组 nums 和整数 k，请返回数组中第 k 个最大的元素。\n\n请注意，你需要找的是数组排序后的第 k 个最大的元素，而不是第 k 个不同的元素。\n\n你必须设计并实现时间复杂度为 O(n) 的算法解决此问题。\n\n示例 1：\n输入：[3,2,1,5,6,4], k = 2\n输出：5\n\n示例 2：\n输入：[3,2,3,1,2,4,5,5,6], k = 4\n输出：4\n\n数据范围：1 <= k <= nums.length <= 10^5，-10^4 <= nums[i] <= 10^4。\n\n【IO 约定】输入：第一行为 n 和 k，第二为数组。输出：第 k 个最大的元素。",
+    "testCases": [
+      {"input": "6 2\n3 2 1 5 6 4", "output": "5", "sample": true},
+      {"input": "9 4\n3 2 3 1 2 4 5 5 6", "output": "4", "sample": true},
+      {"input": "1 1\n1", "output": "1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 347,
+    "slug": "top-k-frequent-elements",
+    "title": "347. 前 K 个高频元素",
+    "difficulty": 2,
+    "tags": ["堆与优先队列", "哈希表"],
+    "content": "给你一个整数数组 nums 和一个整数 k，请你返回其中出现频率前 k 高的元素。你可以按任意顺序返回答案。\n\n示例 1：\n输入：nums = [1,1,1,2,2,3], k = 2\n输出：[1,2]\n\n示例 2：\n输入：nums = [1], k = 1\n输出：[1]\n\n数据范围：1 <= nums.length <= 10^5，k 的取值范围是 [1, 数组中互不相同的元素的个数]，题目数据保证答案唯一，换句话说，数组中前 k 个高频元素的集合是唯一的。\n\n【IO 约定】输入：第一行为 n 和 k，第二为数组。输出：前 k 个高频元素（空格分隔），按出现频率降序排列、频率相同的按元素值升序排列。",
+    "testCases": [
+      {"input": "6 2\n1 1 1 2 2 3", "output": "1 2", "sample": true},
+      {"input": "1 1\n1", "output": "1", "sample": true},
+      {"input": "3 2\n1 1 2", "output": "1 2", "sample": false}
+    ]
+  },
+  {
+    "lcId": 295,
+    "slug": "find-median-from-data-stream",
+    "title": "295. 数据流的中位数",
+    "difficulty": 3,
+    "tags": ["堆与优先队列"],
+    "content": "中位数是有序整数列表中的中间值。如果列表的大小为偶数，则没有中间值，中位数是两个中间值的平均值。\n\n实现 MedianFinder 类：\n- MedianFinder() 初始化 MedianFinder 对象；\n- void addNum(int num) 从数据流中添加一个整数到数据结构中；\n- double findMedian() 返回目前所有元素的中位数。\n\n示例 1：\n输入：[\"MedianFinder\", \"addNum\", \"addNum\", \"findMedian\", \"addNum\", \"findMedian\"]\n[[], [1], [2], [], [3], []]\n输出：[null, null, null, 1.5, null, 2.0]\n解释：MedianFinder medianFinder = new MedianFinder()；medianFinder.addNum(1)（此时数据结构是 {1}）；medianFinder.addNum(2)（此时数据结构是 {1, 2}）；medianFinder.findMedian() -> 1.5；medianFinder.addNum(3)（此时数据结构是 {1, 2, 3}）；medianFinder.findMedian() -> 2.0。\n\n数据范围：-10^5 <= num <= 10^5，在调用 findMedian 之前，数据结构中至少有一个元素，最多 5 * 10^4 次调用 addNum 和 findMedian。\n\n【IO 约定】输入：第一行为 q（操作数），随后 q 行为操作：addnum v 或 findmedian。输出：每次 findmedian 的结果各一行，保留一位小数。",
+    "testCases": [
+      {"input": "6\naddnum 1\naddnum 2\nfindmedian\naddnum 3\nfindmedian", "output": "1.5\n2.0", "sample": true},
+      {"input": "3\naddnum 5\naddnum 3\nfindmedian", "output": "4.0", "sample": false},
+      {"input": "5\naddnum 1\naddnum 2\naddnum 3\naddnum 4\nfindmedian", "output": "2.5", "sample": false}
+    ]
+  }
+]

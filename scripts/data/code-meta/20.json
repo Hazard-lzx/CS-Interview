@@ -1,0 +1,34 @@
+{
+  "lcId": 20,
+  "slug": "valid-parentheses",
+  "title": "20. 有效的括号",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport math\nfrom collections import deque, defaultdict, Counter\nimport heapq\nsys.setrecursionlimit(100000)\n",
+      "driver": "s = sys.stdin.read().strip()\nans = Solution().isValid(s)\nprint(\"true\" if ans else \"false\")\n",
+      "starter": "class Solution:\n    def isValid(self, s: str) -> bool:\n        return False\n",
+      "reference": "class Solution:\n    def isValid(self, s: str) -> bool:\n        pairs = {')': '(', ']': '[', '}': '{'}\n        stack = []\n        for ch in s:\n            if ch in pairs:\n                if not stack or stack[-1] != pairs[ch]:\n                    return False\n                stack.pop()\n            else:\n                stack.append(ch)\n        return not stack\n",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        String s = (line == null) ? \"\" : line.trim();\n        boolean ans = new Solution().isValid(s);\n        System.out.println(ans ? \"true\" : \"false\");\n    }\n}\n",
+      "starter": "class Solution {\n    public boolean isValid(String s) {\n        return false;\n    }\n}\n",
+      "reference": "class Solution {\n    public boolean isValid(String s) {\n        int n = s.length();\n        if ((n & 1) == 1) return false;\n        char[] stack = new char[n];\n        int top = 0;\n        for (int i = 0; i < n; i++) {\n            char c = s.charAt(i);\n            if (c == '(' || c == '[' || c == '{') {\n                stack[top++] = c;\n            } else {\n                if (top == 0) return false;\n                char open = stack[--top];\n                if (c == ')' && open != '(') return false;\n                if (c == ']' && open != '[') return false;\n                if (c == '}' && open != '{') return false;\n            }\n        }\n        return top == 0;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8');\nconst __lines = __data.split('\\n');\nlet __idx = 0;\nwhile (__idx < __lines.length && __lines[__idx].replace(/\\r/g, '').trim() === '') __idx++;\nconst s = __idx < __lines.length ? __lines[__idx].replace(/\\r/g, '').trim() : '';\nconst __ans = isValid(s);\nconsole.log(__ans ? 'true' : 'false');\n",
+      "starter": "var isValid = function(s) {\n\n};\n",
+      "reference": "var isValid = function(s) {\n    const stack = [];\n    const pairs = { ')': '(', ']': '[', '}': '{' };\n    for (let i = 0; i < s.length; i++) {\n        const c = s[i];\n        if (c === '(' || c === '[' || c === '{') {\n            stack.push(c);\n        } else {\n            if (stack.length === 0 || stack[stack.length - 1] !== pairs[c]) {\n                return false;\n            }\n            stack.pop();\n        }\n    }\n    return stack.length === 0;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

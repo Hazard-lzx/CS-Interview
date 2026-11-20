@@ -1,0 +1,41 @@
+# Maven
+backend/**/target/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Node（frontend，M10）
+node_modules/
+dist/
+
+# Python（ai-service，M5）
+__pycache__/
+*.pyc
+.venv/
+
+# 本地环境与日志
+*.log
+.env
+.env.local
+# 本地 dev 配置（含 Redis 密码、OSS 密钥，不入仓库）
+backend/**/application-dev.yml
+
+# 本地工具状态（Trae IDE / 插件记忆 / 截图缓存）与设计文档
+.trae/
+.workbuddy/
+.screenshots/
+.pytest_cache/
+docs/
+
+# 本地分享包构建物
+csinterview-share.zip
+
+# 系统
+.DS_Store
+Thumbs.db

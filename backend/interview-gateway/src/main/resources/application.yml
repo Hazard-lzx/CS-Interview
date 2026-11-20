@@ -1,0 +1,79 @@
+server:
+  port: 8080
+
+spring:
+  # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
+  # （不入 git，换机器/重新克隆需重建，缺失时占位符无法解析、启动直接报错）
+  # 生产部署：SPRING_PROFILES_ACTIVE=prod，用同名环境变量注入
+  profiles:
+    active: dev
+  application:
+    name: interview-gateway
+  data:
+    # JWT 黑名单 + 限流共用
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR}
+    gateway:
+      httpclient:
+        connect-timeout: 5000
+        # 普通接口全局响应超时；SSE 路由在 metadata 中单独放宽
+        response-timeout: 60s
+      # 路由表（docs/03-接口契约.md §7）；顺序即优先级，SSE 必须在通用面试路由之前
+      routes:
+        - id: interview-sse
+          uri: lb://interview-interview
+          predicates:
+            - Path=/api/interviews/*/stream
+          # SSE 流式：Netty 不缓冲响应体，仅放宽超时至 30min
+          metadata:
+            response-timeout: 1800000
+            connect-timeout: 5000
+        - id: user-service
+          uri: lb://interview-user
+          predicates:
+            - Path=/api/auth/**,/api/user/**,/api/keys/**,/api/resumes/**
+        - id: question-service
+          uri: lb://interview-question
+          predicates:
+            - Path=/api/questions/**,/api/quiz/**,/api/wrong-book/**,/api/kp/**
+        - id: interview-service
+          uri: lb://interview-interview
+          predicates:
+            - Path=/api/interviews/**
+        - id: judge-service
+          uri: lb://interview-judge
+          predicates:
+            - Path=/api/judge/**
+        - id: plan-service
+          uri: lb://interview-plan
+          predicates:
+            - Path=/api/profile/**,/api/plans/**,/api/dashboard/**
+
+jwt:
+  # 生产环境必须 ≥32 字节随机串（与 user 服务一致）
+  secret: ${JWT_SECRET}
+  access-ttl: 2h
+  refresh-ttl: 7d
+
+gateway:
+  rate-limit:
+    enabled: true
+    ai: 10
+    normal: 60
+    window-seconds: 60
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+logging:
+  level:
+    com.csinterview: debug

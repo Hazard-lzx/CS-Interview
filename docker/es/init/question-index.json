@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "properties": {
+      "title":        { "type": "text", "analyzer": "ik_max_word", "search_analyzer": "ik_smart" },
+      "content":      { "type": "text", "analyzer": "ik_max_word" },
+      "type":         { "type": "keyword" },
+      "difficulty":   { "type": "keyword" },
+      "positionType": { "type": "keyword" },
+      "kpNames":      { "type": "text", "analyzer": "ik_max_word" },
+      "kpIds":        { "type": "keyword" },
+      "status":       { "type": "keyword" },
+      "updatedAt":    { "type": "long" }
+    }
+  }
+}

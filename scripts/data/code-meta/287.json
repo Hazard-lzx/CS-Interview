@@ -1,0 +1,34 @@
+{
+  "lcId": 287,
+  "slug": "find-the-duplicate-number",
+  "title": "287. 寻找重复数",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        if (in.nextToken() == StreamTokenizer.TT_EOF) return;\n        int n = (int) in.nval;\n        int[] nums = new int[n + 1];\n        for (int i = 0; i < n + 1; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        int ans = new Solution().findDuplicate(nums);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int findDuplicate(int[] nums) {\n        return 0;\n    }\n}\n",
+      "reference": "class Solution {\n    public int findDuplicate(int[] nums) {\n        int slow = nums[0];\n        int fast = nums[nums[0]];\n        while (slow != fast) {\n            slow = nums[slow];\n            fast = nums[nums[fast]];\n        }\n        slow = 0;\n        while (slow != fast) {\n            slow = nums[slow];\n            fast = nums[fast];\n        }\n        return slow;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport math\nfrom typing import List, Optional, Dict, Tuple, Set\nfrom collections import defaultdict, deque, Counter\nimport heapq\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "\ndata = sys.stdin.read().split()\nif data:\n    n = int(data[0])\n    nums = [int(x) for x in data[1:1 + n + 1]]\n    print(Solution().findDuplicate(nums))\n",
+      "starter": "class Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        slow = nums[0]\n        fast = nums[nums[0]]\n        while slow != fast:\n            slow = nums[slow]\n            fast = nums[nums[fast]]\n        slow = 0\n        while slow != fast:\n            slow = nums[slow]\n            fast = nums[fast]\n        return slow\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const __data = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__data[__idx++], 10);\nconst nums = [];\nfor (let i = 0; i < n + 1; i++) {\n    nums.push(parseInt(__data[__idx++], 10));\n}\nconst __ans = findDuplicate(nums);\nconsole.log(__ans);\n",
+      "starter": "var findDuplicate = function(nums) {\n\n};\n",
+      "reference": "var findDuplicate = function(nums) {\n    let slow = 0, fast = 0;\n    do {\n        slow = nums[slow];\n        fast = nums[nums[fast]];\n    } while (slow !== fast);\n    let finder = 0;\n    while (finder !== slow) {\n        finder = nums[finder];\n        slow = nums[slow];\n    }\n    return finder;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

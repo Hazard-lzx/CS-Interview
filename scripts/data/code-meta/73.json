@@ -1,0 +1,34 @@
+{
+  "lcId": 73,
+  "slug": "set-matrix-zeroes",
+  "title": "73. 矩阵置零",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\nsys.setrecursionlimit(100000)\n",
+      "driver": "def main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    it = iter(data)\n    m = int(next(it))\n    n = int(next(it))\n    matrix = [[int(next(it)) for _ in range(n)] for _ in range(m)]\n    Solution().setZeroes(matrix)\n    out = []\n    for row in matrix:\n        out.append(' '.join(map(str, row)))\n    sys.stdout.write('\\n'.join(out))\n\nif __name__ == '__main__':\n    main()\n",
+      "starter": "class Solution:\n    def setZeroes(self, matrix: List[List[int]]) -> None:\n        pass\n",
+      "reference": "class Solution:\n    def setZeroes(self, matrix: List[List[int]]) -> None:\n        m = len(matrix)\n        n = len(matrix[0])\n        row0 = any(matrix[0][j] == 0 for j in range(n))\n        col0 = any(matrix[i][0] == 0 for i in range(m))\n        for i in range(1, m):\n            for j in range(1, n):\n                if matrix[i][j] == 0:\n                    matrix[i][0] = 0\n                    matrix[0][j] = 0\n        for i in range(1, m):\n            if matrix[i][0] == 0:\n                for j in range(1, n):\n                    matrix[i][j] = 0\n        for j in range(1, n):\n            if matrix[0][j] == 0:\n                for i in range(1, m):\n                    matrix[i][j] = 0\n        if row0:\n            for j in range(n):\n                matrix[0][j] = 0\n        if col0:\n            for i in range(m):\n                matrix[i][0] = 0\n",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringTokenizer st = new StringTokenizer(br.readLine());\n        int m = Integer.parseInt(st.nextToken());\n        int n = Integer.parseInt(st.nextToken());\n        int[][] matrix = new int[m][n];\n        for (int i = 0; i < m; i++) {\n            st = new StringTokenizer(br.readLine());\n            for (int j = 0; j < n; j++) {\n                matrix[i][j] = Integer.parseInt(st.nextToken());\n            }\n        }\n        new Solution().setZeroes(matrix);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < m; i++) {\n            for (int j = 0; j < n; j++) {\n                if (j > 0) sb.append(' ');\n                sb.append(matrix[i][j]);\n            }\n            if (i < m - 1) sb.append('\\n');\n        }\n        System.out.println(sb);\n    }\n}",
+      "starter": "class Solution {\n    public void setZeroes(int[][] matrix) {\n        \n    }\n}",
+      "reference": "class Solution {\n    public void setZeroes(int[][] matrix) {\n        int m = matrix.length;\n        int n = matrix[0].length;\n        boolean firstRowZero = false;\n        boolean firstColZero = false;\n        for (int j = 0; j < n; j++) {\n            if (matrix[0][j] == 0) firstRowZero = true;\n        }\n        for (int i = 0; i < m; i++) {\n            if (matrix[i][0] == 0) firstColZero = true;\n        }\n        for (int i = 1; i < m; i++) {\n            for (int j = 1; j < n; j++) {\n                if (matrix[i][j] == 0) {\n                    matrix[i][0] = 0;\n                    matrix[0][j] = 0;\n                }\n            }\n        }\n        for (int i = 1; i < m; i++) {\n            for (int j = 1; j < n; j++) {\n                if (matrix[i][0] == 0 || matrix[0][j] == 0) {\n                    matrix[i][j] = 0;\n                }\n            }\n        }\n        if (firstRowZero) {\n            for (int j = 0; j < n; j++) matrix[0][j] = 0;\n        }\n        if (firstColZero) {\n            for (int i = 0; i < m; i++) matrix[i][0] = 0;\n        }\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nif (data.length > 0) {\n    let idx = 0;\n    const m = data[idx++];\n    const n = data[idx++];\n    const matrix = [];\n    for (let i = 0; i < m; i++) {\n        const row = [];\n        for (let j = 0; j < n; j++) row.push(data[idx++]);\n        matrix.push(row);\n    }\n    setZeroes(matrix);\n    for (let i = 0; i < m; i++) {\n        console.log(matrix[i].join(' '));\n    }\n}",
+      "starter": "var setZeroes = function(matrix) {\n    \n};",
+      "reference": "var setZeroes = function(matrix) {\n    const m = matrix.length;\n    if (m === 0) return;\n    const n = matrix[0].length;\n    let firstRowZero = false;\n    let firstColZero = false;\n\n    for (let j = 0; j < n; j++) {\n        if (matrix[0][j] === 0) {\n            firstRowZero = true;\n            break;\n        }\n    }\n    for (let i = 0; i < m; i++) {\n        if (matrix[i][0] === 0) {\n            firstColZero = true;\n            break;\n        }\n    }\n\n    for (let i = 1; i < m; i++) {\n        for (let j = 1; j < n; j++) {\n            if (matrix[i][j] === 0) {\n                matrix[i][0] = 0;\n                matrix[0][j] = 0;\n            }\n        }\n    }\n\n    for (let i = 1; i < m; i++) {\n        if (matrix[i][0] === 0) {\n            for (let j = 1; j < n; j++) matrix[i][j] = 0;\n        }\n    }\n\n    for (let j = 1; j < n; j++) {\n        if (matrix[0][j] === 0) {\n            for (let i = 1; i < m; i++) matrix[i][j] = 0;\n        }\n    }\n\n    if (firstRowZero) {\n        for (let j = 0; j < n; j++) matrix[0][j] = 0;\n    }\n\n    if (firstColZero) {\n        for (let i = 0; i < m; i++) matrix[i][0] = 0;\n    }\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

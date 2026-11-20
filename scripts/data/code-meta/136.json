@@ -1,0 +1,34 @@
+{
+  "lcId": 136,
+  "slug": "single-number",
+  "title": "136. 只出现一次的数字",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        in.nextToken();\n        int n = (int) in.nval;\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        int ans = new Solution().singleNumber(nums);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int singleNumber(int[] nums) {\n        return 0;\n    }\n}\n",
+      "reference": "class Solution {\n    public int singleNumber(int[] nums) {\n        int res = 0;\n        for (int x : nums) res ^= x;\n        return res;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    n = int(data[idx]); idx += 1\n    nums = []\n    for i in range(n):\n        nums.append(int(data[idx])); idx += 1\n    ans = Solution().singleNumber(nums)\n    print(ans)\n\n_main()\n",
+      "starter": "class Solution:\n    def singleNumber(self, nums: List[int]) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def singleNumber(self, nums: List[int]) -> int:\n        res = 0\n        for x in nums:\n            res ^= x\n        return res\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const __data = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst __n = parseInt(__data[__idx++], 10);\nconst __nums = [];\nfor (let __i = 0; __i < __n; __i++) {\n    __nums.push(parseInt(__data[__idx++], 10));\n}\nconst __ans = singleNumber(__nums);\nconsole.log(__ans);\n",
+      "starter": "var singleNumber = function(nums) {\n\n};",
+      "reference": "var singleNumber = function(nums) {\n    var res = 0;\n    for (var i = 0; i < nums.length; i++) {\n        res ^= nums[i];\n    }\n    return res;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

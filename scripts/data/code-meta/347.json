@@ -1,0 +1,34 @@
+{
+  "lcId": 347,
+  "slug": "top-k-frequent-elements",
+  "title": "347. 前 K 个高频元素",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        in.nextToken();\n        int n = (int) in.nval;\n        in.nextToken();\n        int k = (int) in.nval;\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        int[] ans = new Solution().topKFrequent(nums, k);\n        final Map<Integer, Integer> cnt = new HashMap<>();\n        for (int x : nums) cnt.merge(x, 1, Integer::sum);\n        Integer[] boxed = new Integer[ans.length];\n        for (int i = 0; i < ans.length; i++) boxed[i] = ans[i];\n        Arrays.sort(boxed, new Comparator<Integer>() {\n            public int compare(Integer a, Integer b) {\n                int fa = cnt.getOrDefault(a, 0);\n                int fb = cnt.getOrDefault(b, 0);\n                if (fa != fb) return Integer.compare(fb, fa);\n                return Integer.compare(a, b);\n            }\n        });\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < boxed.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(boxed[i]);\n        }\n        System.out.println(sb);\n    }\n}\n",
+      "starter": "class Solution {\n    public int[] topKFrequent(int[] nums, int k) {\n        return new int[0];\n    }\n}\n",
+      "reference": "class Solution {\n    public int[] topKFrequent(int[] nums, int k) {\n        Map<Integer, Integer> cnt = new HashMap<>();\n        for (int x : nums) cnt.merge(x, 1, Integer::sum);\n        int n = nums.length;\n        List<List<Integer>> buckets = new ArrayList<>(n + 1);\n        for (int i = 0; i <= n; i++) buckets.add(new ArrayList<>());\n        for (Map.Entry<Integer, Integer> e : cnt.entrySet()) {\n            buckets.get(e.getValue()).add(e.getKey());\n        }\n        int[] res = new int[k];\n        int idx = 0;\n        for (int f = n; f >= 1 && idx < k; f--) {\n            List<Integer> bucket = buckets.get(f);\n            for (int v : bucket) {\n                res[idx++] = v;\n                if (idx == k) break;\n            }\n        }\n        return res;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport heapq\nfrom collections import Counter, defaultdict, deque\nfrom typing import List, Optional, Dict, Tuple\nsys.setrecursionlimit(100000)\n",
+      "driver": "data = sys.stdin.read().split()\nidx = 0\nn = int(data[idx]); idx += 1\nk = int(data[idx]); idx += 1\nnums = [int(data[idx + i]) for i in range(n)]\nidx += n\nans = Solution().topKFrequent(nums, k)\ncnt = Counter(nums)\nans = sorted(ans, key=lambda x: (-cnt[x], x))\nprint(' '.join(map(str, ans)))\n",
+      "starter": "class Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        return []\n",
+      "reference": "class Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        cnt = Counter(nums)\n        n = len(nums)\n        buckets = [[] for _ in range(n + 1)]\n        for v, c in cnt.items():\n            buckets[c].append(v)\n        res = []\n        for c in range(n, 0, -1):\n            for v in buckets[c]:\n                res.append(v)\n                if len(res) == k:\n                    return res\n        return res\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst tokens = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (t) { return t.length > 0; });\nlet ptr = 0;\nconst n = parseInt(tokens[ptr++], 10);\nconst k = parseInt(tokens[ptr++], 10);\nconst nums = new Array(n);\nfor (let i = 0; i < n; i++) {\n    nums[i] = parseInt(tokens[ptr++], 10);\n}\nconst ans = topKFrequent(nums, k);\nconst freq = new Map();\nfor (let i = 0; i < n; i++) {\n    freq.set(nums[i], (freq.get(nums[i]) || 0) + 1);\n}\nconst res = Array.from(ans);\nres.sort(function (a, b) {\n    const fa = freq.get(a) || 0;\n    const fb = freq.get(b) || 0;\n    if (fa !== fb) return fb - fa;\n    return a - b;\n});\nconsole.log(res.join(' '));\n",
+      "starter": "var topKFrequent = function(nums, k) {\n    return [];\n};\n",
+      "reference": "var topKFrequent = function(nums, k) {\n    const freq = new Map();\n    for (let i = 0; i < nums.length; i++) {\n        const x = nums[i];\n        freq.set(x, (freq.get(x) || 0) + 1);\n    }\n    const buckets = new Array(nums.length + 1);\n    for (const entry of freq) {\n        const val = entry[0];\n        const c = entry[1];\n        if (!buckets[c]) buckets[c] = [];\n        buckets[c].push(val);\n    }\n    const res = [];\n    for (let c = nums.length; c >= 1 && res.length < k; c--) {\n        const bucket = buckets[c];\n        if (!bucket) continue;\n        for (let i = 0; i < bucket.length; i++) {\n            res.push(bucket[i]);\n            if (res.length === k) break;\n        }\n    }\n    return res;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

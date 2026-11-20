@@ -1,0 +1,34 @@
+{
+  "lcId": 49,
+  "slug": "group-anagrams",
+  "title": "49. 字母异位词分组",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String first = br.readLine();\n        if (first == null) return;\n        int n = Integer.parseInt(first.trim());\n        String[] strs = new String[n];\n        for (int i = 0; i < n; i++) {\n            String s = br.readLine();\n            if (s == null) s = \"\";\n            strs[i] = s;\n        }\n        List<List<String>> ans = new Solution().groupAnagrams(strs);\n        for (List<String> group : ans) {\n            Collections.sort(group);\n        }\n        ans.sort((a, b) -> {\n            String x = a.isEmpty() ? \"\" : a.get(0);\n            String y = b.isEmpty() ? \"\" : b.get(0);\n            return x.compareTo(y);\n        });\n        StringBuilder out = new StringBuilder();\n        for (int i = 0; i < ans.size(); i++) {\n            List<String> group = ans.get(i);\n            for (int j = 0; j < group.size(); j++) {\n                if (j > 0) out.append(' ');\n                out.append(group.get(j));\n            }\n            if (i + 1 < ans.size()) out.append('\\n');\n        }\n        System.out.println(out.toString());\n    }\n}",
+      "starter": "class Solution {\n    public List<List<String>> groupAnagrams(String[] strs) {\n        return new ArrayList<>();\n    }\n}",
+      "reference": "class Solution {\n    public List<List<String>> groupAnagrams(String[] strs) {\n        Map<String, List<String>> map = new HashMap<>();\n        for (String s : strs) {\n            char[] chars = s.toCharArray();\n            Arrays.sort(chars);\n            String key = new String(chars);\n            map.computeIfAbsent(key, k -> new ArrayList<>()).add(s);\n        }\n        return new ArrayList<>(map.values());\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8');\nconst rawLines = data.split(String.fromCharCode(10));\nconst n = parseInt((rawLines[0] || '0').trim(), 10);\nconst strs = [];\nfor (let i = 0; i < n; i++) {\n  let line = rawLines[i + 1] !== undefined ? rawLines[i + 1] : '';\n  if (line.length > 0 && line.charCodeAt(line.length - 1) === 13) line = line.slice(0, -1);\n  strs.push(line);\n}\nconst ans = groupAnagrams(strs);\nconst groups = ans.map(g => g.slice().sort());\ngroups.sort((a, b) => {\n  const x = a.length ? a[0] : '';\n  const y = b.length ? b[0] : '';\n  return x < y ? -1 : (x > y ? 1 : 0);\n});\nfor (const g of groups) {\n  console.log(g.join(' '));\n}",
+      "starter": "var groupAnagrams = function(strs) {\n    return [];\n};",
+      "reference": "var groupAnagrams = function(strs) {\n    const map = new Map();\n    for (const s of strs) {\n        const key = s.split('').sort().join('');\n        if (!map.has(key)) map.set(key, []);\n        map.get(key).push(s);\n    }\n    return Array.from(map.values());\n};",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom collections import defaultdict\nsys.setrecursionlimit(100000)",
+      "driver": "import sys\n\ndef main():\n    input = sys.stdin.readline\n    first = input()\n    if first == '':\n        return\n    n = int(first.strip())\n    strs = []\n    for _ in range(n):\n        strs.append(input().strip())\n    ans = Solution().groupAnagrams(strs)\n    for group in ans:\n        print(' '.join(group))\n\nif __name__ == '__main__':\n    main()",
+      "starter": "class Solution:\n    def groupAnagrams(self, strs):\n        return []",
+      "reference": "class Solution:\n    def groupAnagrams(self, strs):\n        groups = defaultdict(list)\n        for s in strs:\n            groups[''.join(sorted(s))].append(s)\n        result = [sorted(g) for g in groups.values()]\n        result.sort(key=lambda g: g[0])\n        return result",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

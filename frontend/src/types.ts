@@ -1,0 +1,312 @@
+// 后端契约类型（docs/03-接口契约.md §4 的 TS 镜像）
+
+export interface R<T> {
+  code: number
+  message: string
+  data: T
+}
+
+export interface LoginVO {
+  accessToken: string
+  refreshToken: string
+}
+
+export interface InterviewCreateVO {
+  sessionId: number
+  threadId: string
+  status: string
+}
+
+export interface CreateConfig {
+  codingEnabled: boolean
+  followupMax: number
+}
+
+export interface InterviewCreateDTO {
+  positionType: string
+  interviewType: string
+  difficulty: number
+  questionCount: number
+  resumeEnabled: boolean
+  config: CreateConfig
+}
+
+export interface InterviewSessionVO {
+  sessionId: number
+  positionType: string
+  interviewType: string
+  difficulty: number
+  questionCount: number
+  status: number // 0待开始 1进行中 2已结束 3中断可恢复
+  currentStage: string | null
+  overallScore: number | null
+  startedAt: string | null
+  endedAt: string | null
+  createdAt: string
+}
+
+export interface PageResult<T> {
+  total: number
+  records: T[]
+}
+
+export interface MessageVO {
+  messageId: number
+  role: number // 0 AI 1 用户 2 系统
+  stage: string
+  content: string
+  meta: string | null
+  createdAt: string
+}
+
+export interface InterviewDetailVO {
+  sessionId: number
+  threadId: string
+  positionType: string
+  interviewType: string
+  difficulty: number
+  questionCount: number
+  status: number
+  currentStage: string | null
+  reportStatus: number | null
+  startedAt: string | null
+  endedAt: string | null
+  createdAt: string
+  messages: MessageVO[]
+}
+
+/** SSE interrupt 事件载荷（算法题） */
+export interface CodingInterrupt {
+  reason: 'coding'
+  questionId: number | null
+  title: string
+  timeLimitMs: number
+  memLimitKb: number
+  languages: string[]
+}
+
+/** SSE judge_update 事件载荷（M8 判题进度/结果） */
+export interface JudgeUpdate {
+  submissionNo: string
+  status: 'PENDING' | 'JUDGING' | 'FINISHED' | 'FAILED'
+  result?: string // AC/WA/TLE/MLE/CE/RE/SE
+  passedCases?: number
+  totalCases?: number
+  maxTimeMs?: number
+  maxMemoryKb?: number
+  message?: string
+}
+
+export interface InterviewReportVO {
+  sessionId: number
+  status: number // 0生成中 1完成 2失败
+  overallScore: number | null
+  dimensionScores: Record<string, number> | null
+  summary: string | null
+  strengths: string[] | null
+  weaknesses: { kp: string; desc: string }[] | null
+  suggestions: string[] | null
+  questionReviews: { title: string; score: number; oneLineComment: string }[] | null
+  createdAt: string | null
+}
+
+// ---------- M9 学习中心 ----------
+
+export interface UserProfileVO {
+  id?: number
+  userId?: number
+  targetPosition: string
+  examDeadline: string | null
+  selfLevel: number
+  updatedAt?: string
+}
+
+export interface KpPoint {
+  kpId: number
+  kpName: string
+  mastery: number // 0-1
+  sampleCount: number
+}
+
+export interface DashboardVO {
+  quizDays: number
+  totalQuestions: number
+  overallCorrectRate: number | null
+  interviewCount: number
+  avgInterviewScore: number | null
+  weakPoints: KpPoint[]
+  strongPoints: KpPoint[]
+}
+
+export interface PlanItemVO {
+  id: number
+  weekNo: number
+  dayNo: number | null
+  content: string
+  kpIds: number[]
+  resourceType: string // quiz / interview / review
+  resourceId: number | null
+  status: number // 0待办 1完成
+  completedAt: string | null
+}
+
+export interface StudyPlanVO {
+  id: number
+  title: string
+  targetPosition: string
+  deadline: string | null
+  status: number // 1进行中 2已完成 0已废弃
+  createdAt: string
+  doneItems: number
+  totalItems: number
+  items: PlanItemVO[] | null
+}
+
+// ---------- M10 刷题 / 判题 / 个人中心 ----------
+
+export interface QuestionListVO {
+  id: number
+  type: number // 1选择题 2简答 3算法
+  title: string
+  difficulty: number // 1简单 2中等 3困难
+  positionType: string
+  status: number
+  kpNames: string[] | null
+}
+
+export interface QuestionDetailVO {
+  id: number
+  type: number
+  title: string
+  content: string | null
+  difficulty: number
+  positionType: string
+  language: string | null
+  timeLimitMs: number | null
+  memoryLimitKb: number | null
+  kpNames: string[] | null
+  options: { optionKey: string; content: string }[] | null
+  sampleCases: { input: string; expectedOutput: string }[] | null
+  codeMetas: Record<string, { preludeCode: string; driverCode: string; starterCode: string }> | null
+}
+
+export interface ObjectiveSubmitVO {
+  recordId: number
+  isCorrect: boolean
+  correctOptionKey: string
+  analysis: string | null
+}
+
+export interface QuizEvaluationVO {
+  evaluationId: number
+  status: 'PENDING' | 'DONE' | 'FAILED'
+  score: number | null
+  verdict: string | null // correct / partial / wrong
+  keyPointsHit: string[] | null
+  keyPointsMissed: string[] | null
+  suggestion: string | null
+  errorTags: string[] | null
+  error: string | null
+}
+
+export interface QuizRecordVO {
+  id: number
+  questionId: number
+  questionTitle: string
+  type: number
+  answerContent: string | null
+  isCorrect: boolean | null
+  score: number | null
+  durationMs: number | null
+  createdAt: string
+}
+
+export interface QuizStatsVO {
+  totalDays: number
+  totalQuestions: number
+  correctRate: number | null
+  daily: { date: string; count: number; correctCount: number; correctRate: number | null }[]
+  kpHeat: { kpId: number; kpName: string; count: number; correctCount: number; correctRate: number | null }[]
+}
+
+export interface WrongBookVO {
+  id: number
+  questionId: number
+  questionTitle: string
+  type: number
+  difficulty: number
+  wrongCount: number
+  errorTags: string[] | null
+  status: number // 1待消灭 0已掌握
+  lastWrongAt: string | null
+  createdAt: string
+}
+
+export interface JudgeResultVO {
+  submissionNo: string
+  status: 'PENDING' | 'JUDGING' | 'FINISHED' | 'FAILED'
+  result?: string // AC/WA/TLE/MLE/CE/RE/SE
+  passedCases?: number
+  totalCases?: number
+  maxTimeMs?: number
+  maxMemoryKb?: number
+  compileError?: string
+  runtimeError?: string
+  failedCase?: Record<string, unknown>
+}
+
+export interface UserVO {
+  id: number
+  username: string
+  nickname: string | null
+  email: string | null
+  avatar: string | null
+  role: number // 0学生 1管理员
+  createdAt: string
+}
+
+export interface ApiKeyVO {
+  id: number
+  provider: string
+  label: string | null
+  maskedKey: string
+  baseUrl: string | null
+  modelName: string | null
+  isDefault: boolean
+  status: number // 1可用 0失效
+  lastTestAt: string | null
+  lastTestOk: number | null // 1成功 0失败
+  createdAt: string
+}
+
+export interface KeyTestResultVO {
+  ok: boolean
+  latencyMs: number | null
+  error: string | null
+  tokenIn: number | null
+  tokenOut: number | null
+}
+
+export interface KeyUsageVO {
+  daily: { statDate: string; callCount: number; tokenIn: number; tokenOut: number }[]
+  byKey: { keyId: number; provider: string; label: string | null; callCount: number; tokenIn: number; tokenOut: number }[]
+}
+
+// ---------- M11 简历驱动 ----------
+
+/** P10 结构化解析结果（resume.parsedContent 的 JSON 形态） */
+export interface ResumeParsedContent {
+  skills: { name: string; level: string }[]
+  projects: { name: string; role: string; stack: string[]; highlights: string[] }[]
+  education: { school: string; major: string; degree: string }
+}
+
+export interface ResumeVO {
+  resumeId: number
+  fileName: string
+  parseStatus: number // 0待解析 1完成 2失败
+  isActive: number // 1当前生效
+  errorMsg: string | null
+  parsedContent: string | null // 详情返回（JSON 字符串）
+  createdAt: string
+}

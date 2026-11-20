@@ -1,0 +1,34 @@
+{
+  "lcId": 239,
+  "slug": "sliding-window-maximum",
+  "title": "239. 滑动窗口最大值",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom collections import deque\nsys.setrecursionlimit(100000)",
+      "driver": "import sys\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    k = int(data[1])\n    nums = list(map(int, data[2:2 + n]))\n    ans = Solution().maxSlidingWindow(nums, k)\n    print(' '.join(map(str, ans)))\n\nif __name__ == '__main__':\n    main()",
+      "starter": "class Solution:\n    def maxSlidingWindow(self, nums, k):\n        return []",
+      "reference": "class Solution:\n    def maxSlidingWindow(self, nums, k):\n        dq = deque()\n        ans = []\n        for i, v in enumerate(nums):\n            while dq and nums[dq[-1]] <= v:\n                dq.pop()\n            dq.append(i)\n            if dq[0] <= i - k:\n                dq.popleft()\n            if i >= k - 1:\n                ans.append(nums[dq[0]])\n        return ans",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringBuilder sbIn = new StringBuilder();\n        String line;\n        while ((line = br.readLine()) != null) {\n            sbIn.append(line).append(' ');\n        }\n        StringTokenizer st = new StringTokenizer(sbIn.toString());\n        int n = Integer.parseInt(st.nextToken());\n        int k = Integer.parseInt(st.nextToken());\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = Integer.parseInt(st.nextToken());\n        }\n        int[] ans = new Solution().maxSlidingWindow(nums, k);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < ans.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(ans[i]);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+      "starter": "class Solution {\n    public int[] maxSlidingWindow(int[] nums, int k) {\n        return new int[0];\n    }\n}",
+      "reference": "class Solution {\n    public int[] maxSlidingWindow(int[] nums, int k) {\n        int n = nums.length;\n        int[] ans = new int[n - k + 1];\n        Deque<Integer> dq = new ArrayDeque<>();\n        int idx = 0;\n        for (int i = 0; i < n; i++) {\n            while (!dq.isEmpty() && dq.peekFirst() <= i - k) {\n                dq.pollFirst();\n            }\n            while (!dq.isEmpty() && nums[dq.peekLast()] <= nums[i]) {\n                dq.pollLast();\n            }\n            dq.offerLast(i);\n            if (i >= k - 1) {\n                ans[idx++] = nums[dq.peekFirst()];\n            }\n        }\n        return ans;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nconst n = data[0], k = data[1];\nconst nums = data.slice(2, 2 + n);\nconst ans = maxSlidingWindow(nums, k);\nconsole.log(ans.join(' '));",
+      "starter": "var maxSlidingWindow = function(nums, k) {\n    return [];\n};",
+      "reference": "var maxSlidingWindow = function(nums, k) {\n    const n = nums.length;\n    const q = [];\n    let head = 0;\n    const ans = [];\n    for (let i = 0; i < n; i++) {\n        while (q.length > head && nums[q[q.length - 1]] <= nums[i]) {\n            q.pop();\n        }\n        q.push(i);\n        if (q[head] <= i - k) {\n            head++;\n        }\n        if (i >= k - 1) {\n            ans.push(nums[q[head]]);\n        }\n    }\n    return ans;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

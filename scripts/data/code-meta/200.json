@@ -1,0 +1,34 @@
+{
+  "lcId": 200,
+  "slug": "number-of-islands",
+  "title": "200. 岛屿数量",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String first = br.readLine();\n        while (first != null && first.trim().isEmpty()) first = br.readLine();\n        StringTokenizer st = new StringTokenizer(first);\n        int m = Integer.parseInt(st.nextToken());\n        int n = Integer.parseInt(st.nextToken());\n        char[][] grid = new char[m][n];\n        for (int i = 0; i < m; i++) {\n            String line = br.readLine();\n            while (line != null && line.trim().isEmpty()) line = br.readLine();\n            if (line == null) line = \"\";\n            line = line.replaceAll(\"\\\\s+\", \"\");\n            for (int j = 0; j < n; j++) {\n                grid[i][j] = j < line.length() ? line.charAt(j) : '0';\n            }\n        }\n        int ans = new Solution().numIslands(grid);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int numIslands(char[][] grid) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public int numIslands(char[][] grid) {\n        if (grid == null || grid.length == 0 || grid[0].length == 0) return 0;\n        int m = grid.length, n = grid[0].length;\n        boolean[][] visited = new boolean[m][n];\n        int[] queue = new int[m * n];\n        int[] dr = {1, -1, 0, 0};\n        int[] dc = {0, 0, 1, -1};\n        int count = 0;\n        for (int i = 0; i < m; i++) {\n            for (int j = 0; j < n; j++) {\n                if (grid[i][j] != '1' || visited[i][j]) continue;\n                count++;\n                int head = 0, tail = 0;\n                queue[tail++] = i * n + j;\n                visited[i][j] = true;\n                while (head < tail) {\n                    int cur = queue[head++];\n                    int r = cur / n, c = cur % n;\n                    for (int d = 0; d < 4; d++) {\n                        int nr = r + dr[d], nc = c + dc[d];\n                        if (nr < 0 || nr >= m || nc < 0 || nc >= n) continue;\n                        if (grid[nr][nc] != '1' || visited[nr][nc]) continue;\n                        visited[nr][nc] = true;\n                        queue[tail++] = nr * n + nc;\n                    }\n                }\n            }\n        }\n        return count;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List, Optional, Tuple\nfrom collections import deque, defaultdict, Counter\nimport heapq\nimport math\nsys.setrecursionlimit(100000)\n",
+      "driver": "data = sys.stdin.read().split()\nif data:\n    m = int(data[0])\n    n = int(data[1])\n    rest = ''.join(data[2:])\n    grid = [list(rest[i * n:(i + 1) * n]) for i in range(m)]\n    print(Solution().numIslands(grid))\n",
+      "starter": "class Solution:\n    def numIslands(self, grid: List[List[str]]) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def numIslands(self, grid: List[List[str]]) -> int:\n        if not grid or not grid[0]:\n            return 0\n        m, n = len(grid), len(grid[0])\n        count = 0\n        for i in range(m):\n            for j in range(n):\n                if grid[i][j] == '1':\n                    count += 1\n                    grid[i][j] = '0'\n                    stack = [(i, j)]\n                    while stack:\n                        x, y = stack.pop()\n                        if x > 0 and grid[x - 1][y] == '1':\n                            grid[x - 1][y] = '0'\n                            stack.append((x - 1, y))\n                        if x + 1 < m and grid[x + 1][y] == '1':\n                            grid[x + 1][y] = '0'\n                            stack.append((x + 1, y))\n                        if y > 0 and grid[x][y - 1] == '1':\n                            grid[x][y - 1] = '0'\n                            stack.append((x, y - 1))\n                        if y + 1 < n and grid[x][y + 1] == '1':\n                            grid[x][y + 1] = '0'\n                            stack.append((x, y + 1))\n        return count\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const __data = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst m = parseInt(__data[__idx++], 10);\nconst n = parseInt(__data[__idx++], 10);\nconst grid = [];\nfor (let i = 0; i < m; i++) {\n    const row = __data[__idx++];\n    const arr = [];\n    for (let j = 0; j < n; j++) {\n        arr.push(row.charAt(j));\n    }\n    grid.push(arr);\n}\nconst __ans = numIslands(grid);\nconsole.log(__ans);\n",
+      "starter": "var numIslands = function(grid) {\n\n};\n",
+      "reference": "var numIslands = function(grid) {\n    if (!grid || grid.length === 0 || grid[0].length === 0) return 0;\n    const m = grid.length, n = grid[0].length;\n    let count = 0;\n    const stack = [];\n    for (let i = 0; i < m; i++) {\n        for (let j = 0; j < n; j++) {\n            if (grid[i][j] === '1') {\n                count++;\n                grid[i][j] = '0';\n                stack.push(i * n + j);\n                while (stack.length > 0) {\n                    const cur = stack.pop();\n                    const r = Math.floor(cur / n), c = cur % n;\n                    if (r > 0 && grid[r - 1][c] === '1') { grid[r - 1][c] = '0'; stack.push((r - 1) * n + c); }\n                    if (r + 1 < m && grid[r + 1][c] === '1') { grid[r + 1][c] = '0'; stack.push((r + 1) * n + c); }\n                    if (c > 0 && grid[r][c - 1] === '1') { grid[r][c - 1] = '0'; stack.push(r * n + (c - 1)); }\n                    if (c + 1 < n && grid[r][c + 1] === '1') { grid[r][c + 1] = '0'; stack.push(r * n + (c + 1)); }\n                }\n            }\n        }\n    }\n    return count;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

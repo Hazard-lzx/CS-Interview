@@ -1,0 +1,34 @@
+{
+  "lcId": 5,
+  "slug": "longest-palindromic-substring",
+  "title": "5. 最长回文子串",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport math\nfrom typing import List, Optional, Dict, Set, Tuple\nfrom collections import deque, defaultdict, Counter\nimport heapq\nimport functools\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "\ndef _main():\n    data = sys.stdin.read().split()\n    s = data[0] if data else \"\"\n    ans = Solution().longestPalindrome(s)\n    sys.stdout.write(str(ans) + \"\\n\")\n\n_main()\n",
+      "starter": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        return \"\"\n",
+      "reference": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        n = len(s)\n        if n == 0:\n            return \"\"\n        best_start, best_len = 0, 1\n        for i in range(n):\n            # odd length, center i\n            l, r = i, i\n            while l >= 0 and r < n and s[l] == s[r]:\n                l -= 1\n                r += 1\n            l += 1\n            r -= 1\n            length = r - l + 1\n            if length > best_len:\n                best_start, best_len = l, length\n            # even length, center between i and i+1\n            l, r = i, i + 1\n            while l >= 0 and r < n and s[l] == s[r]:\n                l -= 1\n                r += 1\n            l += 1\n            r -= 1\n            if r >= l:\n                length = r - l + 1\n                if length > best_len:\n                    best_start, best_len = l, length\n        return s[best_start:best_start + best_len]\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __input = fs.readFileSync(0, 'utf8');\nconst __lines = __input.split(/\\r?\\n/);\nlet s = '';\nfor (let i = 0; i < __lines.length; i++) {\n    const t = __lines[i].trim();\n    if (t.length > 0) { s = t; break; }\n}\nconst __ans = longestPalindrome(s);\nconsole.log(__ans);\n",
+      "starter": "var longestPalindrome = function(s) {\n    return \"\";\n};",
+      "reference": "var longestPalindrome = function(s) {\n    if (s === null || s.length === 0) return \"\";\n    const n = s.length;\n    let bestStart = 0, bestLen = 1;\n    const expand = function(left, right) {\n        while (left >= 0 && right < n && s[left] === s[right]) {\n            left--;\n            right++;\n        }\n        const start = left + 1;\n        const len = right - left - 1;\n        if (len > bestLen) {\n            bestLen = len;\n            bestStart = start;\n        }\n    };\n    for (let i = 0; i < n; i++) {\n        expand(i, i);\n        expand(i, i + 1);\n    }\n    return s.substring(bestStart, bestStart + bestLen);\n};",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        String s = (line == null) ? \"\" : line.trim();\n        String ans = new Solution().longestPalindrome(s);\n        System.out.println(ans == null ? \"\" : ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public String longestPalindrome(String s) {\n        return \"\";\n    }\n}\n",
+      "reference": "class Solution {\n    public String longestPalindrome(String s) {\n        if (s == null || s.length() == 0) return \"\";\n        int n = s.length();\n        int bestStart = 0, bestLen = 1;\n        for (int i = 0; i < n; i++) {\n            int l = i, r = i;\n            while (l >= 0 && r < n && s.charAt(l) == s.charAt(r)) { l--; r++; }\n            int len = r - l - 1;\n            if (len > bestLen) { bestLen = len; bestStart = l + 1; }\n            l = i; r = i + 1;\n            while (l >= 0 && r < n && s.charAt(l) == s.charAt(r)) { l--; r++; }\n            len = r - l - 1;\n            if (len > bestLen) { bestLen = len; bestStart = l + 1; }\n        }\n        return s.substring(bestStart, bestStart + bestLen);\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

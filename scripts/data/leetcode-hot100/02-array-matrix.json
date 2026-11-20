@@ -1,0 +1,122 @@
+[
+  {
+    "lcId": 53,
+    "slug": "maximum-subarray",
+    "title": "53. 最大子数组和",
+    "difficulty": 2,
+    "tags": ["动态规划", "数组与双指针"],
+    "content": "给你一个整数数组 nums，请你找出一个具有最大和的连续子数组（子数组最少包含一个元素），返回其最大和。\n\n示例 1：\n输入：nums = [-2,1,-3,4,-1,2,1,-5,4]\n输出：6\n解释：连续子数组 [4,-1,2,1] 的和最大，为 6。\n\n示例 2：\n输入：nums = [1]\n输出：1\n\n数据范围：1 <= nums.length <= 10^5，-10^4 <= nums[i] <= 10^4。\n\n【IO 约定】输入：第一行为整数 n，第二行为 n 个整数。输出：一个整数，最大子数组和。",
+    "testCases": [
+      {"input": "9\n-2 1 -3 4 -1 2 1 -5 4", "output": "6", "sample": true},
+      {"input": "1\n1", "output": "1", "sample": true},
+      {"input": "5\n5 4 -1 7 8", "output": "23", "sample": true},
+      {"input": "3\n-1 -2 -3", "output": "-1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 56,
+    "slug": "merge-intervals",
+    "title": "56. 合并区间",
+    "difficulty": 2,
+    "tags": ["排序算法", "数组与双指针"],
+    "content": "以数组 intervals 表示若干个区间的集合，其中单个区间为 intervals[i] = [starti, endi]。请你合并所有重叠的区间，并返回一个不重叠的区间数组，该数组需恰好覆盖输入中的所有区间。\n\n示例 1：\n输入：intervals = [[1,3],[2,6],[8,10],[15,18]]\n输出：[[1,6],[8,10],[15,18]]\n解释：区间 [1,3] 和 [2,6] 重叠，将它们合并为 [1,6]。\n\n示例 2：\n输入：intervals = [[1,4],[4,5]]\n输出：[[1,5]]\n解释：区间 [1,4] 和 [4,5] 可被视为重叠区间。\n\n数据范围：1 <= intervals.length <= 10^4，intervals[i].length == 2，0 <= starti <= endi <= 10^4。\n\n【IO 约定】输入：第一行为整数 n，随后 n 行每行两个整数 l r（空格分隔）。输出：合并后的区间，每行两个整数（左端点升序）。",
+    "testCases": [
+      {"input": "4\n1 3\n2 6\n8 10\n15 18", "output": "1 6\n8 10\n15 18", "sample": true},
+      {"input": "2\n1 4\n4 5", "output": "1 5", "sample": true},
+      {"input": "2\n2 3\n1 2", "output": "1 3", "sample": false},
+      {"input": "1\n1 1", "output": "1 1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 189,
+    "slug": "rotate-array",
+    "title": "189. 轮转数组",
+    "difficulty": 2,
+    "tags": ["数组与双指针"],
+    "content": "给定一个整数数组 nums，将数组中的元素向右轮转 k 个位置，其中 k 是非负数。\n\n示例 1：\n输入：nums = [1,2,3,4,5,6,7], k = 3\n输出：[5,6,7,1,2,3,4]\n解释：向右轮转 1 步：[7,1,2,3,4,5,6]；向右轮转 2 步：[6,7,1,2,3,4,5]；向右轮转 3 步：[5,6,7,1,2,3,4]。\n\n示例 2：\n输入：nums = [-1,-100,3,99], k = 2\n输出：[3,99,-1,-100]\n\n数据范围：1 <= nums.length <= 10^5，0 <= k <= 10^5，-2^31 <= nums[i] <= 2^31 - 1。\n\n【IO 约定】输入：第一行为 n 和 k（空格分隔），第二行为 n 个整数。输出：轮转后的数组（空格分隔）。",
+    "testCases": [
+      {"input": "7 3\n1 2 3 4 5 6 7", "output": "5 6 7 1 2 3 4", "sample": true},
+      {"input": "4 2\n-1 -100 3 99", "output": "3 99 -1 -100", "sample": true},
+      {"input": "2 3\n1 2", "output": "2 1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 238,
+    "slug": "product-of-array-except-self",
+    "title": "238. 除自身以外数组的乘积",
+    "difficulty": 2,
+    "tags": ["数组与双指针"],
+    "content": "给你一个整数数组 nums，返回数组 answer，其中 answer[i] 等于 nums 中除 nums[i] 之外其余各元素的乘积。题目数据保证数组 nums 之中任意元素的全部前缀元素和后缀的乘积都在 32 位整数范围内。\n\n请不要使用除法，且在 O(n) 时间复杂度内完成此题。\n\n示例 1：\n输入：nums = [1,2,3,4]\n输出：[24,12,8,6]\n\n示例 2：\n输入：nums = [-1,1,0,-3,3]\n输出：[0,0,9,0,0]\n\n数据范围：2 <= nums.length <= 10^5，-30 <= nums[i] <= 30，保证任意元素的全部前缀元素和后缀的乘积都在 32 位整数范围内。\n\n【IO 约定】输入：第一行为整数 n，第二行为 n 个整数。输出：n 个整数（空格分隔）。",
+    "testCases": [
+      {"input": "4\n1 2 3 4", "output": "24 12 8 6", "sample": true},
+      {"input": "5\n-1 1 0 -3 3", "output": "0 0 9 0 0", "sample": true},
+      {"input": "2\n2 3", "output": "3 2", "sample": false}
+    ]
+  },
+  {
+    "lcId": 41,
+    "slug": "first-missing-positive",
+    "title": "41. 缺失的第一个正数",
+    "difficulty": 3,
+    "tags": ["哈希表", "数组与双指针"],
+    "content": "给你一个未排序的整数数组 nums，请你找出其中没有出现的最小的正整数。\n\n请你实现时间复杂度为 O(n) 并且只使用常数级别额外空间的解决方案。\n\n示例 1：\n输入：nums = [1,2,0]\n输出：3\n\n示例 2：\n输入：nums = [3,4,-1,1]\n输出：2\n\n示例 3：\n输入：nums = [7,8,9,11,12]\n输出：1\n\n数据范围：1 <= nums.length <= 5 * 10^5，-2^31 <= nums[i] <= 2^31 - 1。\n\n【IO 约定】输入：第一行为整数 n，第二行为 n 个整数。输出：一个整数，没有出现的最小正整数。",
+    "testCases": [
+      {"input": "3\n1 2 0", "output": "3", "sample": true},
+      {"input": "4\n3 4 -1 1", "output": "2", "sample": true},
+      {"input": "5\n7 8 9 11 12", "output": "1", "sample": true},
+      {"input": "2\n2 1", "output": "3", "sample": false}
+    ]
+  },
+  {
+    "lcId": 73,
+    "slug": "set-matrix-zeroes",
+    "title": "73. 矩阵置零",
+    "difficulty": 2,
+    "tags": ["数组与双指针"],
+    "content": "给定一个 m x n 的矩阵，如果一个元素为 0，则将其所在行和列的所有元素都设为 0。请使用原地算法。\n\n示例 1：\n输入：matrix = [[1,1,1],[1,0,1],[1,1,1]]\n输出：[[1,0,1],[0,0,0],[1,0,1]]\n\n示例 2：\n输入：matrix = [[0,1,2,0],[3,4,5,2],[1,3,1,5]]\n输出：[[0,0,0,0],[0,4,5,0],[0,3,1,0]]\n\n数据范围：m == matrix.length，n == matrix[0].length，1 <= m, n <= 200，-2^31 <= matrix[i][j] <= 2^31 - 1。\n\n【IO 约定】输入：第一行为 m 和 n，随后 m 行每行 n 个整数。输出：置零后的矩阵（m 行）。",
+    "testCases": [
+      {"input": "3 3\n1 1 1\n1 0 1\n1 1 1", "output": "1 0 1\n0 0 0\n1 0 1", "sample": true},
+      {"input": "3 4\n0 1 2 0\n3 4 5 2\n1 3 1 5", "output": "0 0 0 0\n0 4 5 0\n0 3 1 0", "sample": true}
+    ]
+  },
+  {
+    "lcId": 54,
+    "slug": "spiral-matrix",
+    "title": "54. 螺旋矩阵",
+    "difficulty": 2,
+    "tags": ["数组与双指针"],
+    "content": "给你一个 m 行 n 列的矩阵 matrix，请按照顺时针螺旋顺序，返回矩阵中的所有元素。\n\n示例 1：\n输入：matrix = [[1,2,3],[4,5,6],[7,8,9]]\n输出：[1,2,3,6,9,8,7,4,5]\n\n示例 2：\n输入：matrix = [[1,2,3,4],[5,6,7,8],[9,10,11,12]]\n输出：[1,2,3,4,8,12,11,10,9,5,6,7]\n\n数据范围：m == matrix.length，n == matrix[0].length，1 <= m, n <= 10，-100 <= matrix[i][j] <= 100。\n\n【IO 约定】输入：第一行为 m 和 n，随后 m 行每行 n 个整数。输出：一行，螺旋顺序的所有元素（空格分隔）。",
+    "testCases": [
+      {"input": "3 3\n1 2 3\n4 5 6\n7 8 9", "output": "1 2 3 6 9 8 7 4 5", "sample": true},
+      {"input": "3 4\n1 2 3 4\n5 6 7 8\n9 10 11 12", "output": "1 2 3 4 8 12 11 10 9 5 6 7", "sample": true},
+      {"input": "1 3\n1 2 3", "output": "1 2 3", "sample": false},
+      {"input": "3 2\n2 5\n8 4\n0 -1", "output": "2 5 4 -1 0 8", "sample": false}
+    ]
+  },
+  {
+    "lcId": 48,
+    "slug": "rotate-image",
+    "title": "48. 旋转图像",
+    "difficulty": 2,
+    "tags": ["数组与双指针"],
+    "content": "给定一个 n x n 的二维矩阵 matrix 表示一个图像。请你将图像顺时针旋转 90 度。\n\n你必须在原地旋转图像，这意味着你需要直接修改输入的二维矩阵。请不要使用另一个矩阵来旋转图像。\n\n示例 1：\n输入：matrix = [[1,2,3],[4,5,6],[7,8,9]]\n输出：[[7,4,1],[8,5,2],[9,6,3]]\n\n示例 2：\n输入：matrix = [[5,1,9,11],[2,4,8,10],[13,3,6,7],[15,14,12,16]]\n输出：[[15,13,2,5],[14,3,4,1],[12,6,8,9],[16,7,10,11]]\n\n数据范围：n == matrix.length == matrix[i].length，1 <= n <= 20，-1000 <= matrix[i][j] <= 1000。\n\n【IO 约定】输入：第一行为 n（方阵），随后 n 行每行 n 个整数。输出：旋转后的矩阵（n 行）。",
+    "testCases": [
+      {"input": "3\n1 2 3\n4 5 6\n7 8 9", "output": "7 4 1\n8 5 2\n9 6 3", "sample": true},
+      {"input": "4\n5 1 9 11\n2 4 8 10\n13 3 6 7\n15 14 12 16", "output": "15 13 2 5\n14 3 4 1\n12 6 8 9\n16 7 10 11", "sample": true},
+      {"input": "1\n1", "output": "1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 240,
+    "slug": "search-a-2d-matrix-ii",
+    "title": "240. 搜索二维矩阵 II",
+    "difficulty": 2,
+    "tags": ["数组与双指针", "二分查找"],
+    "content": "编写一个高效的算法来搜索 m x n 矩阵 matrix 中的一个目标值 target。该矩阵具有以下特性：\n\n每行的元素从左到右升序排列；每列的元素从上到下升序排列。\n\n示例 1：\n输入：matrix = [[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]], target = 5\n输出：true\n\n示例 2：\n输入：matrix = [[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]], target = 20\n输出：false\n\n数据范围：m == matrix.length，n == matrix[i].length，1 <= n, m <= 300，-10^9 <= matrix[i][j] <= 10^9，每行的元素从左到右升序排列，每列的元素从上到下升序排列，-10^9 <= target <= 10^9。\n\n【IO 约定】输入：第一行为 m 和 n，随后 m 行矩阵，最后一行为 target。输出：true 或 false。",
+    "testCases": [
+      {"input": "5 5\n1 4 7 11 15\n2 5 8 12 19\n3 6 9 16 22\n10 13 14 17 24\n18 21 23 26 30\n5", "output": "true", "sample": true},
+      {"input": "5 5\n1 4 7 11 15\n2 5 8 12 19\n3 6 9 16 22\n10 13 14 17 24\n18 21 23 26 30\n20", "output": "false", "sample": true},
+      {"input": "1 1\n1\n2", "output": "false", "sample": false}
+    ]
+  }
+]

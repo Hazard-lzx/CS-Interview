@@ -1,0 +1,34 @@
+{
+  "lcId": 739,
+  "slug": "daily-temperatures",
+  "title": "739. 每日温度",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List, Optional, Dict, Tuple, Set\nfrom collections import deque, defaultdict, Counter\nimport heapq\nimport math\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    n = int(data[idx]); idx += 1\n    temperatures = [int(data[idx + i]) for i in range(n)]\n    idx += n\n    ans = Solution().dailyTemperatures(temperatures)\n    sys.stdout.write(' '.join(str(x) for x in ans) + '\\n')\n\n_main()\n",
+      "starter": "class Solution:\n    def dailyTemperatures(self, temperatures: List[int]) -> List[int]:\n        return []\n",
+      "reference": "class Solution:\n    def dailyTemperatures(self, temperatures: List[int]) -> List[int]:\n        n = len(temperatures)\n        ans = [0] * n\n        stack = []\n        for i in range(n):\n            t = temperatures[i]\n            while stack and temperatures[stack[-1]] < t:\n                j = stack.pop()\n                ans[j] = i - j\n            stack.append(i)\n        return ans\n",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        if (in.nextToken() == StreamTokenizer.TT_EOF) return;\n        int n = (int) in.nval;\n        int[] temperatures = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            temperatures[i] = (int) in.nval;\n        }\n        int[] ans = new Solution().dailyTemperatures(temperatures);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < ans.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(ans[i]);\n        }\n        System.out.println(sb);\n    }\n}\n",
+      "starter": "class Solution {\n    public int[] dailyTemperatures(int[] temperatures) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public int[] dailyTemperatures(int[] temperatures) {\n        int n = temperatures.length;\n        int[] answer = new int[n];\n        int[] stack = new int[n];\n        int top = -1;\n        for (int i = 0; i < n; i++) {\n            while (top >= 0 && temperatures[i] > temperatures[stack[top]]) {\n                int j = stack[top--];\n                answer[j] = i - j;\n            }\n            stack[++top] = i;\n        }\n        return answer;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__data[__idx++], 10);\nconst temperatures = new Array(n);\nfor (let i = 0; i < n; i++) {\n    temperatures[i] = parseInt(__data[__idx++], 10);\n}\nconst __ans = dailyTemperatures(temperatures);\nconsole.log(__ans.join(' '));\n",
+      "starter": "var dailyTemperatures = function(temperatures) {\n    return [];\n};\n",
+      "reference": "var dailyTemperatures = function(temperatures) {\n    const n = temperatures.length;\n    const answer = new Array(n).fill(0);\n    const stack = [];\n    for (let i = 0; i < n; i++) {\n        while (stack.length > 0 && temperatures[i] > temperatures[stack[stack.length - 1]]) {\n            const j = stack.pop();\n            answer[j] = i - j;\n        }\n        stack.push(i);\n    }\n    return answer;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

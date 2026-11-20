@@ -1,0 +1,8 @@
+# Python 虚拟环境与缓存（镜像只用 requirements.txt + app/）
+.venv/
+**/__pycache__/
+.pytest_cache/
+
+# 日志
+*.log
+Thumbs.db

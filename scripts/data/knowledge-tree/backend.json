@@ -1,0 +1,84 @@
+{
+  "positionType": "backend",
+  "modules": [
+    { "name": "Java 基础", "description": "语法、面向对象与核心类库", "children": [
+      "面向对象三大特性", "重载与重写", "抽象类与接口", "内部类", "String与不可变性",
+      "String常量池", "StringBuilder与StringBuffer", "equals与hashCode约定", "包装类与自动装箱",
+      "异常体系", "受检与非受检异常", "泛型与类型擦除", "反射机制", "注解与元注解", "动态代理",
+      "IO与NIO", "Java 8+新特性", "浅拷贝与深拷贝"
+    ]},
+    { "name": "Java 集合", "description": "容器体系与底层实现", "children": [
+      "集合体系总览", "ArrayList与LinkedList", "ArrayList扩容机制", "HashMap底层结构",
+      "HashMap扩容与树化", "HashMap哈希计算", "ConcurrentHashMap实现", "ConcurrentHashMap扩容",
+      "HashSet与LinkedHashSet", "TreeMap与红黑树", "LinkedHashMap与LRU", "fail-fast机制",
+      "Comparable与Comparator", "CopyOnWriteArrayList", "集合选型对比"
+    ]},
+    { "name": "Java 并发", "description": "JUC 与多线程编程", "children": [
+      "线程与进程", "线程生命周期", "线程创建方式", "synchronized原理", "锁升级过程",
+      "volatile关键字", "JMM内存模型", "happens-before规则", "CAS与原子类", "AQS原理",
+      "ReentrantLock", "读写锁", "线程池核心参数", "线程池工作流程", "线程池拒绝策略",
+      "ThreadLocal原理", "ThreadLocal内存泄漏", "CountDownLatch与CyclicBarrier", "死锁与排查",
+      "CompletableFuture"
+    ]},
+    { "name": "JVM", "description": "内存模型、GC 与类加载", "children": [
+      "运行时数据区", "程序计数器与虚拟机栈", "堆与栈的区别", "对象创建过程", "对象内存布局",
+      "引用类型与对象存活", "可达性分析", "GC算法", "分代收集理论", "常见垃圾收集器",
+      "G1与ZGC", "类加载过程", "双亲委派模型", "JIT即时编译", "JVM调优与线上排查"
+    ]},
+    { "name": "Spring", "description": "Spring / Spring Boot / SpringMVC", "children": [
+      "IOC与依赖注入", "Bean生命周期", "Bean作用域", "循环依赖与三级缓存", "AOP原理",
+      "JDK与CGLIB代理", "Spring事务", "事务传播行为", "事务失效场景", "SpringMVC执行流程",
+      "拦截器与过滤器", "SpringBoot自动配置", "条件注解", "常用注解", "事件监听机制",
+      "SpringBoot启动流程"
+    ]},
+    { "name": "MyBatis", "description": "持久层框架", "children": [
+      "执行流程", "缓存机制", "动态SQL", "#{}与${}区别", "延迟加载", "插件机制"
+    ]},
+    { "name": "MySQL", "description": "存储引擎、索引与事务", "children": [
+      "索引类型", "B+树与索引结构", "聚簇索引与二级索引", "回表与覆盖索引", "索引失效场景",
+      "最左前缀原则", "索引下推ICP", "执行计划explain", "慢SQL优化", "事务ACID", "隔离级别",
+      "MVCC实现", "undo与redo日志", "binlog与redoLog", "锁类型", "行锁与间隙锁", "死锁排查",
+      "主从复制", "分库分表", "大表优化"
+    ]},
+    { "name": "Redis", "description": "缓存与分布式数据结构", "children": [
+      "数据类型与应用场景", "底层数据结构", "持久化RDB与AOF", "过期删除策略", "内存淘汰策略",
+      "缓存穿透", "缓存击穿", "缓存雪崩", "缓存与数据库一致性", "Redis分布式锁", "事务与Lua脚本",
+      "主从复制", "哨兵机制", "集群模式", "大key与热key", "pipeline批量操作", "布隆过滤器",
+      "Redis典型应用"
+    ]},
+    { "name": "Kafka", "description": "消息队列", "children": [
+      "架构与核心角色", "Topic与Partition", "消息投递语义", "消费者组与rebalance", "offset管理",
+      "消息丢失与重复", "顺序消费", "高性能原理", "消息积压处理", "幂等与事务"
+    ]},
+    { "name": "Elasticsearch", "description": "全文检索引擎", "children": [
+      "倒排索引", "分词器ik", "索引与文档模型", "查询DSL", "深分页问题", "与MySQL同步方案",
+      "集群与分片副本", "ES典型应用场景"
+    ]},
+    { "name": "计算机网络", "description": "TCP/IP 与 HTTP 体系", "children": [
+      "OSI与TCP/IP模型", "TCP与UDP区别", "三次握手", "四次挥手", "TCP可靠传输", "滑动窗口",
+      "拥塞控制", "TIME_WAIT与CLOSE_WAIT", "HTTP方法与状态码", "HTTPS加密流程", "HTTP1.1与HTTP2",
+      "HTTP3与QUIC", "DNS解析流程", "CDN原理", "Cookie与Session", "JWT原理", "从输入URL到页面渲染",
+      "WebSocket", "跨域与CORS", "长连接与短连接"
+    ]},
+    { "name": "操作系统", "description": "Linux 与系统原理", "children": [
+      "进程与线程", "进程状态与调度", "进程间通信", "线程同步方式", "死锁四个必要条件",
+      "用户态与内核态", "中断与系统调用", "虚拟内存", "页表与TLB", "缺页中断", "页面置换算法",
+      "内存分配策略", "文件系统", "inode与软硬链接", "磁盘IO", "零拷贝", "select/poll/epoll",
+      "信号机制"
+    ]},
+    { "name": "分布式与微服务", "description": "分布式理论与微服务治理", "children": [
+      "CAP与BASE", "分布式事务方案", "2PC与3PC", "TCC与Saga", "Paxos与Raft", "一致性哈希",
+      "分布式ID生成", "注册中心原理", "服务熔断与降级", "限流算法", "网关原理", "RPC原理",
+      "链路追踪", "配置中心", "分布式锁方案对比"
+    ]},
+    { "name": "设计模式", "description": "常考经典模式", "children": [
+      "单例模式", "工厂模式", "抽象工厂模式", "建造者模式", "策略模式", "观察者模式",
+      "装饰器模式", "代理模式", "适配器模式", "模板方法模式", "责任链模式", "设计原则SOLID"
+    ]},
+    { "name": "算法与数据结构", "description": "算法题标签（热题100挂载）", "children": [
+      "数组与双指针", "滑动窗口", "二分查找", "链表", "栈与队列", "哈希表", "二叉树",
+      "二叉搜索树", "堆与优先队列", "图论基础", "回溯算法", "动态规划", "贪心算法", "排序算法",
+      "字符串算法"
+    ]}
+  ]
+}

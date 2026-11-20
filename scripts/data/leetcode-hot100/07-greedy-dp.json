@@ -1,0 +1,190 @@
+[
+  {
+    "lcId": 121,
+    "slug": "best-time-to-buy-and-sell-stock",
+    "title": "121. 买卖股票的最佳时机",
+    "difficulty": 1,
+    "tags": ["动态规划", "贪心算法"],
+    "content": "给定一个数组 prices，它的第 i 个元素 prices[i] 表示一支给定股票第 i 天的价格。\n\n你只能选择某一天买入这只股票，并选择在未来的某一个不同的日子卖出该股票。设计一个算法来计算你所能获取的最大利润。\n\n返回你可以从这笔交易中获取的最大利润。如果你不能获取任何利润，返回 0。\n\n示例 1：\n输入：[7,1,5,3,6,4]\n输出：5\n解释：在第 2 天（股票价格 = 1）的时候买入，在第 5 天（股票价格 = 6）的时候卖出，最大利润 = 6-1 = 5。注意利润不能是 7-1 = 6，因为卖出价格需要大于买入价格；同时，你不能在买入前卖出股票。\n\n示例 2：\n输入：prices = [7,6,4,3,1]\n输出：0\n解释：在这种情况下，没有交易完成，所以最大利润为 0。\n\n数据范围：1 <= prices.length <= 10^5，0 <= prices[i] <= 10^4。\n\n【IO 约定】输入：第一行为 n，第二为每天股价。输出：最大利润。",
+    "testCases": [
+      {"input": "6\n7 1 5 3 6 4", "output": "5", "sample": true},
+      {"input": "5\n7 6 4 3 1", "output": "0", "sample": true},
+      {"input": "2\n1 2", "output": "1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 55,
+    "slug": "jump-game",
+    "title": "55. 跳跃游戏",
+    "difficulty": 2,
+    "tags": ["贪心算法"],
+    "content": "给你一个非负整数数组 nums，你最初位于数组的第一个下标。数组中的每个元素代表你在该位置可以跳跃的最大长度。\n\n判断你是否能够到达最后一个下标，如果可以，返回 true；否则，返回 false。\n\n示例 1：\n输入：nums = [2,3,1,1,4]\n输出：true\n解释：可以先跳 1 步，从下标 0 到达下标 1，然后再从下标 1 跳 3 步到达最后一个下标。\n\n示例 2：\n输入：nums = [3,2,1,0,4]\n输出：false\n解释：无论如何，总会到达下标为 3 的位置。但该下标的最大跳跃长度是 0，所以永远不可能到达最后一个下标。\n\n数据范围：1 <= nums.length <= 10^4，0 <= nums[i] <= 10^5。\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：true 或 false。",
+    "testCases": [
+      {"input": "5\n2 3 1 1 4", "output": "true", "sample": true},
+      {"input": "5\n3 2 1 0 4", "output": "false", "sample": true},
+      {"input": "1\n0", "output": "true", "sample": false},
+      {"input": "2\n0 1", "output": "false", "sample": false}
+    ]
+  },
+  {
+    "lcId": 45,
+    "slug": "jump-game-ii",
+    "title": "45. 跳跃游戏 II",
+    "difficulty": 2,
+    "tags": ["贪心算法"],
+    "content": "给定一个长度为 n 的 0 索引整数数组 nums。初始位置为 nums[0]。\n\n每个元素 nums[i] 表示从索引 i 向前跳转的最大长度。换句话说，如果你在 nums[i] 处，你可以跳跃到任意 nums[i + j] 处（0 <= j <= nums[i]，且 i + j < n）。\n\n返回到达 nums[n - 1] 的最小跳跃次数。生成的测试用例可以到达 nums[n - 1]。\n\n示例 1：\n输入：nums = [2,3,1,1,4]\n输出：2\n解释：跳到最后一个位置的最小跳跃数是 2。从下标为 0 跳到下标为 1 的位置，跳 1 步，然后跳 3 步到达数组的最后一个位置。\n\n示例 2：\n输入：nums = [2,3,0,1,4]\n输出：2\n\n数据范围：1 <= nums.length <= 10^4，0 <= nums[i] <= 1000，题目保证可以到达 nums[n-1]。\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：最小跳跃次数。",
+    "testCases": [
+      {"input": "5\n2 3 1 1 4", "output": "2", "sample": true},
+      {"input": "5\n2 3 0 1 4", "output": "2", "sample": true},
+      {"input": "1\n0", "output": "0", "sample": false}
+    ]
+  },
+  {
+    "lcId": 763,
+    "slug": "partition-labels",
+    "title": "763. 划分字母区间",
+    "difficulty": 2,
+    "tags": ["贪心算法", "字符串算法"],
+    "content": "给你一个字符串 s。我们要把这个字符串划分为尽可能多的片段，同一字母最多出现在一个片段中。\n\n注意，划分结果需要满足：将所有划分结果按顺序连接，得到的字符串仍然是 s。返回一个表示每个字符串片段的长度的列表。\n\n示例 1：\n输入：s = \"ababcbacadefegdehijhklij\"\n输出：[9,7,8]\n解释：划分结果为 \"ababcbaca\"、\"defegde\"、\"hijhklij\"。每个字母最多出现在一个片段中。像 \"ababcbacadefegde\"、\"hijhklij\" 这样的划分是错误的，因为划分的片段数较少。\n\n示例 2：\n输入：s = \"eccbbbbdec\"\n输出：[10]\n\n数据范围：1 <= s.length <= 500，s 仅由小写英文字母组成。\n\n【IO 约定】输入：一行字符串 s。输出：每个片段的长度（空格分隔）。",
+    "testCases": [
+      {"input": "ababcbacadefegdehijhklij", "output": "9 7 8", "sample": true},
+      {"input": "eccbbbbdec", "output": "10", "sample": true},
+      {"input": "abc", "output": "1 1 1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 70,
+    "slug": "climbing-stairs",
+    "title": "70. 爬楼梯",
+    "difficulty": 1,
+    "tags": ["动态规划"],
+    "content": "假设你正在爬楼梯。需要 n 阶你才能到达楼顶。\n\n每次你可以爬 1 或 2 个台阶。你有多少种不同的方法可以爬到楼顶呢？\n\n示例 1：\n输入：n = 2\n输出：2\n解释：有两种方法可以爬到楼顶。1 阶 + 1 阶；2 阶。\n\n示例 2：\n输入：n = 3\n输出：3\n解释：有三种方法可以爬到楼顶。1 阶 + 1 阶 + 1 阶；1 阶 + 2 阶；2 阶 + 1 阶。\n\n数据范围：1 <= n <= 45。\n\n【IO 约定】输入：一个整数 n。输出：方法数。",
+    "testCases": [
+      {"input": "2", "output": "2", "sample": true},
+      {"input": "3", "output": "3", "sample": true},
+      {"input": "1", "output": "1", "sample": false},
+      {"input": "5", "output": "8", "sample": false}
+    ]
+  },
+  {
+    "lcId": 118,
+    "slug": "pascals-triangle",
+    "title": "118. 杨辉三角",
+    "difficulty": 1,
+    "tags": ["动态规划"],
+    "content": "给定一个非负整数 numRows，生成「杨辉三角」的前 numRows 行。\n\n在「杨辉三角」中，每个数是它左上方和右上方的数的和。\n\n示例 1：\n输入：numRows = 5\n输出：[[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1]]\n\n示例 2：\n输入：numRows = 1\n输出：[[1]]\n\n数据范围：1 <= numRows <= 30。\n\n【IO 约定】输入：一个整数 numRows。输出：每行一组（空格分隔），共 numRows 行。",
+    "testCases": [
+      {"input": "5", "output": "1\n1 1\n1 2 1\n1 3 3 1\n1 4 6 4 1", "sample": true},
+      {"input": "1", "output": "1", "sample": true}
+    ]
+  },
+  {
+    "lcId": 198,
+    "slug": "house-robber",
+    "title": "198. 打家劫舍",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "你是一个专业的小偷，计划偷窃沿街的房屋。每间房内都藏有一定的现金，影响你偷窃的唯一制约因素就是相邻的房屋装有相互连通的防盗系统，如果两间相邻的房屋在同一晚上被小偷闯入，系统会自动报警。\n\n给定一个代表每个房屋存放金额的非负整数数组，计算你不触动警报装置的情况下，一夜之内能够偷窃到的最高金额。\n\n示例 1：\n输入：[1,2,3,1]\n输出：4\n解释：偷窃 1 号房屋（金额 = 1），然后偷窃 3 号房屋（金额 = 3）。偷窃到的最高金额 = 1 + 3 = 4。\n\n示例 2：\n输入：[2,7,9,3,1]\n输出：12\n解释：偷窃 1 号房屋（金额 = 2）、3 号房屋（金额 = 9）和 5 号房屋（金额 = 1）。偷窃到的最高金额 = 2 + 9 + 1 = 12。\n\n数据范围：1 <= nums.length <= 100，0 <= nums[i] <= 400。\n\n【IO 约定】输入：第一行为 n，第二为各房屋金额。输出：最高金额。",
+    "testCases": [
+      {"input": "4\n1 2 3 1", "output": "4", "sample": true},
+      {"input": "5\n2 7 9 3 1", "output": "12", "sample": true},
+      {"input": "1\n5", "output": "5", "sample": false}
+    ]
+  },
+  {
+    "lcId": 279,
+    "slug": "perfect-squares",
+    "title": "279. 完全平方数",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个整数 n，返回和为 n 的完全平方数的最少数量。\n\n完全平方数是一个整数，其值等于另一个整数的平方；换句话说，其值等于一个整数自乘的积。1、4、9、16 和 25 是完全平方数。\n\n示例 1：\n输入：n = 12\n输出：3\n解释：12 = 4 + 4 + 4。\n\n示例 2：\n输入：n = 13\n输出：2\n解释：13 = 4 + 9。\n\n数据范围：1 <= n <= 10^4。\n\n【IO 约定】输入：一个整数 n。输出：最少数量。",
+    "testCases": [
+      {"input": "12", "output": "3", "sample": true},
+      {"input": "13", "output": "2", "sample": true},
+      {"input": "1", "output": "1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 322,
+    "slug": "coin-change",
+    "title": "322. 零钱兑换",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个整数数组 coins，表示不同面额的硬币；以及一个整数 amount，表示总金额。\n\n计算并返回可以凑成总金额所需的最少的硬币个数。如果没有任何一种硬币组合能组成总金额，返回 -1。\n\n你可以认为每种硬币的数量是无限的。\n\n示例 1：\n输入：coins = [1, 2, 5], amount = 11\n输出：3\n解释：11 = 5 + 5 + 1。\n\n示例 2：\n输入：coins = [2], amount = 3\n输出：-1\n\n示例 3：\n输入：coins = [1], amount = 0\n输出：0\n\n数据范围：1 <= coins.length <= 12，1 <= coins[i] <= 2^31 - 1，0 <= amount <= 10^4。\n\n【IO 约定】输入：第一行为 n 和 amount，第二为硬币面额。输出：最少硬币个数或 -1。",
+    "testCases": [
+      {"input": "3 11\n1 2 5", "output": "3", "sample": true},
+      {"input": "1 3\n2", "output": "-1", "sample": true},
+      {"input": "1 0\n1", "output": "0", "sample": true},
+      {"input": "4 6249\n186 419 83 408", "output": "20", "sample": false}
+    ]
+  },
+  {
+    "lcId": 139,
+    "slug": "word-break",
+    "title": "139. 单词拆分",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个字符串 s 和一个字符串列表 wordDict 作为字典。请你判断是否可以利用字典中出现的单词拼接出 s。\n\n注意：不要求字典中出现的单词全部都使用，并且字典中的单词可以重复使用。\n\n示例 1：\n输入：s = \"leetcode\", wordDict = [\"leet\", \"code\"]\n输出：true\n解释：返回 true，因为 \"leetcode\" 可以由 \"leet\" 和 \"code\" 拼接成。\n\n示例 2：\n输入：s = \"applepenapple\", wordDict = [\"apple\", \"pen\"]\n输出：true\n解释：返回 true，因为 \"applepenapple\" 可以由 \"apple\" 和 \"pen\" 拼接成。\n\n示例 3：\n输入：s = \"catsandog\", wordDict = [\"cats\", \"dog\", \"sand\", \"and\", \"cat\"]\n输出：false\n\n数据范围：1 <= s.length <= 300，1 <= wordDict.length <= 1000，1 <= wordDict[i].length <= 20，s 和 wordDict[i] 仅由小写英文字母组成，wordDict 中的所有字符串互不相同。\n\n【IO 约定】输入：第一行为 s，第二行为 k（字典大小），随后 k 行每行一个单词。输出：true 或 false。",
+    "testCases": [
+      {"input": "leetcode\n2\nleet\ncode", "output": "true", "sample": true},
+      {"input": "applepenapple\n2\napple\npen", "output": "true", "sample": true},
+      {"input": "catsandog\n5\ncats\ndog\nsand\nand\ncat", "output": "false", "sample": true}
+    ]
+  },
+  {
+    "lcId": 300,
+    "slug": "longest-increasing-subsequence",
+    "title": "300. 最长递增子序列",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个整数数组 nums，找到其中最长严格递增子序列的长度。\n\n子序列是由数组派生而来的序列，删除（或不删除）数组中的元素而不改变其余元素的顺序。例如，[3,6,2,7] 是数组 [0,3,1,6,2,2,7] 的子序列。\n\n示例 1：\n输入：nums = [10,9,2,5,3,7,101,18]\n输出：4\n解释：最长递增子序列是 [2,3,7,101]，因此长度为 4。\n\n示例 2：\n输入：nums = [0,1,0,3,2,3]\n输出：4\n\n数据范围：1 <= nums.length <= 2500，-10^4 <= nums[i] <= 10^4。\n\n进阶：你能将算法的时间复杂度降低到 O(n log(n)) 吗？\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：最长严格递增子序列的长度。",
+    "testCases": [
+      {"input": "8\n10 9 2 5 3 7 101 18", "output": "4", "sample": true},
+      {"input": "6\n0 1 0 3 2 3", "output": "4", "sample": true},
+      {"input": "1\n7", "output": "1", "sample": false},
+      {"input": "4\n7 7 7 7", "output": "1", "sample": false}
+    ]
+  },
+  {
+    "lcId": 152,
+    "slug": "maximum-product-subarray",
+    "title": "152. 乘积最大子数组",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个整数数组 nums，请你找出数组中乘积最大的非空连续子数组（该子数组中至少包含一个数字），并返回该子数组所对应的乘积。\n\n测试用例的答案是一个 32 位整数。\n\n示例 1：\n输入：nums = [2,3,-2,4]\n输出：6\n解释：子数组 [2,3] 有最大乘积 6。\n\n示例 2：\n输入：nums = [-2,0,-1]\n输出：0\n解释：结果不能为 2，因为 [-2,-1] 不是子数组，是子序列。\n\n数据范围：1 <= nums.length <= 2 * 10^4，-10 <= nums[i] <= 10，nums 的任何前缀或后缀的乘积都保证是一个 32 位整数。\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：最大乘积。",
+    "testCases": [
+      {"input": "4\n2 3 -2 4", "output": "6", "sample": true},
+      {"input": "3\n-2 0 -1", "output": "0", "sample": true},
+      {"input": "1\n-2", "output": "-2", "sample": false},
+      {"input": "3\n-2 3 -4", "output": "24", "sample": false}
+    ]
+  },
+  {
+    "lcId": 416,
+    "slug": "partition-equal-subset-sum",
+    "title": "416. 分割等和子集",
+    "difficulty": 2,
+    "tags": ["动态规划"],
+    "content": "给你一个只包含正整数的非空数组 nums。请你判断是否可以将这个数组分割成两个子集，使得两个子集的元素和相等。\n\n示例 1：\n输入：nums = [1,5,11,5]\n输出：true\n解释：数组可以分割成 [1, 5, 5] 和 [11]。\n\n示例 2：\n输入：nums = [1,2,3,5]\n输出：false\n解释：数组不能分割成两个元素和相等的子集。\n\n数据范围：1 <= nums.length <= 200，1 <= nums[i] <= 100。\n\n【IO 约定】输入：第一行为 n，第二为数组。输出：true 或 false。",
+    "testCases": [
+      {"input": "4\n1 5 11 5", "output": "true", "sample": true},
+      {"input": "4\n1 2 3 5", "output": "false", "sample": true},
+      {"input": "1\n1", "output": "false", "sample": false},
+      {"input": "2\n2 2", "output": "true", "sample": false}
+    ]
+  },
+  {
+    "lcId": 32,
+    "slug": "longest-valid-parentheses",
+    "title": "32. 最长有效括号",
+    "difficulty": 3,
+    "tags": ["动态规划", "栈与队列"],
+    "content": "给你一个只包含 '(' 和 ')' 的字符串，找出最长有效（格式正确且连续）括号子串的长度。\n\n示例 1：\n输入：s = \"(()\"\n输出：2\n解释：最长有效括号子串是 \"()\"。\n\n示例 2：\n输入：s = \")()())\"\n输出：4\n解释：最长有效括号子串是 \"()()\"。\n\n示例 3：\n输入：s = \"\"\n输出：0\n\n数据范围：0 <= s.length <= 3 * 10^4，s[i] 为 '(' 或 ')'。\n\n【IO 约定】输入：一行括号串（可能为空行）。输出：最长有效括号子串的长度。",
+    "testCases": [
+      {"input": "(()", "output": "2", "sample": true},
+      {"input": ")()())", "output": "4", "sample": true},
+      {"input": "", "output": "0", "sample": true},
+      {"input": "()(())", "output": "6", "sample": false}
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "lcId": 48,
+  "slug": "rotate-image",
+  "title": "48. 旋转图像",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        int n = Integer.parseInt(br.readLine().trim());\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++) {\n            StringTokenizer st = new StringTokenizer(br.readLine());\n            for (int j = 0; j < n; j++) {\n                matrix[i][j] = Integer.parseInt(st.nextToken());\n            }\n        }\n        new Solution().rotate(matrix);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            for (int j = 0; j < n; j++) {\n                if (j > 0) sb.append(' ');\n                sb.append(matrix[i][j]);\n            }\n            if (i < n - 1) sb.append('\\n');\n        }\n        System.out.println(sb);\n    }\n}",
+      "starter": "class Solution {\n    public void rotate(int[][] matrix) {\n        \n    }\n}",
+      "reference": "class Solution {\n    public void rotate(int[][] matrix) {\n        int n = matrix.length;\n        for (int i = 0; i < n; i++) {\n            for (int j = i + 1; j < n; j++) {\n                int tmp = matrix[i][j];\n                matrix[i][j] = matrix[j][i];\n                matrix[j][i] = tmp;\n            }\n        }\n        for (int i = 0; i < n; i++) {\n            for (int l = 0, r = n - 1; l < r; l++, r--) {\n                int tmp = matrix[i][l];\n                matrix[i][l] = matrix[i][r];\n                matrix[i][r] = tmp;\n            }\n        }\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List, Optional\nsys.setrecursionlimit(100000)",
+      "driver": "data = sys.stdin.read().strip().split()\nif data:\n    n = int(data[0])\n    matrix = []\n    idx = 1\n    for _ in range(n):\n        matrix.append(list(map(int, data[idx:idx+n])))\n        idx += n\n    Solution().rotate(matrix)\n    out = []\n    for row in matrix:\n        out.append(' '.join(map(str, row)))\n    sys.stdout.write('\\n'.join(out))",
+      "starter": "class Solution:\n    def rotate(self, matrix: List[List[int]]) -> None:\n        pass",
+      "reference": "class Solution:\n    def rotate(self, matrix: List[List[int]]) -> None:\n        n = len(matrix)\n        for i in range(n):\n            for j in range(i + 1, n):\n                matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n        for i in range(n):\n            matrix[i].reverse()",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const _fs = require('fs');\nconst _data = _fs.readFileSync(0, 'utf8').trim().split(/\\s+/).filter(Boolean);\nif (_data.length === 0) process.exit(0);\nlet _idx = 0;\nconst n = parseInt(_data[_idx++], 10);\nconst matrix = [];\nfor (let i = 0; i < n; i++) {\n  const row = [];\n  for (let j = 0; j < n; j++) row.push(parseInt(_data[_idx++], 10));\n  matrix.push(row);\n}\nrotate(matrix);\nconst out = [];\nfor (let i = 0; i < n; i++) out.push(matrix[i].join(' '));\nconsole.log(out.join('\\n'));",
+      "starter": "var rotate = function(matrix) {\n\n};",
+      "reference": "var rotate = function(matrix) {\n    const n = matrix.length;\n    for (let i = 0; i < n; i++) {\n        for (let j = i + 1; j < n; j++) {\n            [matrix[i][j], matrix[j][i]] = [matrix[j][i], matrix[i][j]];\n        }\n    }\n    for (let i = 0; i < n; i++) {\n        matrix[i].reverse();\n    }\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

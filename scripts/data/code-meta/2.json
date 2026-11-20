@@ -1,0 +1,34 @@
+{
+  "lcId": 2,
+  "slug": "add-two-numbers",
+  "title": "2. 两数相加",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "class ListNode {\n    int val;\n    ListNode next;\n    ListNode() {}\n    ListNode(int val) { this.val = val; }\n    ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n}\n\npublic class Main {\n    static ListNode build(int[] vals) {\n        ListNode dummy = new ListNode(0);\n        ListNode cur = dummy;\n        for (int v : vals) {\n            cur.next = new ListNode(v);\n            cur = cur.next;\n        }\n        return dummy.next;\n    }\n\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String first = br.readLine();\n        if (first == null) return;\n        StringTokenizer st0 = new StringTokenizer(first.trim());\n        int n = Integer.parseInt(st0.nextToken());\n        int m = Integer.parseInt(st0.nextToken());\n\n        int[] a = new int[n];\n        StringTokenizer st1 = new StringTokenizer(br.readLine().trim());\n        for (int i = 0; i < n; i++) a[i] = Integer.parseInt(st1.nextToken());\n\n        int[] b = new int[m];\n        StringTokenizer st2 = new StringTokenizer(br.readLine().trim());\n        for (int i = 0; i < m; i++) b[i] = Integer.parseInt(st2.nextToken());\n\n        ListNode l1 = build(a);\n        ListNode l2 = build(b);\n\n        ListNode ans = new Solution().addTwoNumbers(l1, l2);\n\n        StringBuilder sb = new StringBuilder();\n        ListNode cur = ans;\n        boolean firstOut = true;\n        while (cur != null) {\n            if (!firstOut) sb.append(' ');\n            sb.append(cur.val);\n            firstOut = false;\n            cur = cur.next;\n        }\n        System.out.println(sb);\n    }\n}",
+      "starter": "class Solution {\n    public ListNode addTwoNumbers(ListNode l1, ListNode l2) {\n        return null;\n    }\n}",
+      "reference": "class Solution {\n    public ListNode addTwoNumbers(ListNode l1, ListNode l2) {\n        ListNode dummy = new ListNode(0);\n        ListNode cur = dummy;\n        int carry = 0;\n        while (l1 != null || l2 != null || carry != 0) {\n            int s = carry;\n            if (l1 != null) { s += l1.val; l1 = l1.next; }\n            if (l2 != null) { s += l2.val; l2 = l2.next; }\n            carry = s / 10;\n            cur.next = new ListNode(s % 10);\n            cur = cur.next;\n        }\n        return dummy.next;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "class ListNode {\n    constructor(val = 0, next = null) {\n        this.val = val;\n        this.next = next;\n    }\n}\n\nconst fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\n\nconst n = data[0];\nconst m = data[1];\nlet idx = 2;\n\nfunction buildList(len) {\n    let head = null;\n    let tail = null;\n    for (let i = 0; i < len; i++) {\n        const node = new ListNode(data[idx++]);\n        if (head === null) {\n            head = node;\n            tail = node;\n        } else {\n            tail.next = node;\n            tail = node;\n        }\n    }\n    return head;\n}\n\nconst l1 = buildList(n);\nconst l2 = buildList(m);\nconst ans = addTwoNumbers(l1, l2);\nconst out = [];\nlet p = ans;\nwhile (p !== null) {\n    out.push(p.val);\n    p = p.next;\n}\nconsole.log(out.join(' '));",
+      "starter": "var addTwoNumbers = function(l1, l2) {\n    return null;\n};",
+      "reference": "var addTwoNumbers = function(l1, l2) {\n    const dummy = new ListNode(0);\n    let cur = dummy;\n    let carry = 0;\n    while (l1 !== null || l2 !== null || carry !== 0) {\n        const v1 = l1 !== null ? l1.val : 0;\n        const v2 = l2 !== null ? l2.val : 0;\n        const sum = v1 + v2 + carry;\n        carry = Math.floor(sum / 10);\n        cur.next = new ListNode(sum % 10);\n        cur = cur.next;\n        if (l1 !== null) l1 = l1.next;\n        if (l2 !== null) l2 = l2.next;\n    }\n    return dummy.next;\n};",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nsys.setrecursionlimit(100000)\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next",
+      "driver": "def build_list(vals):\n    dummy = ListNode(0)\n    cur = dummy\n    for v in vals:\n        cur.next = ListNode(int(v))\n        cur = cur.next\n    return dummy.next\n\ndef list_to_vals(head):\n    vals = []\n    while head is not None:\n        vals.append(str(head.val))\n        head = head.next\n    return vals\n\ndata = sys.stdin.read().split()\nif data:\n    n = int(data[0])\n    m = int(data[1])\n    idx = 2\n    vals1 = data[idx:idx + n]\n    idx += n\n    vals2 = data[idx:idx + m]\n    l1 = build_list(vals1)\n    l2 = build_list(vals2)\n    ans = Solution().addTwoNumbers(l1, l2)\n    print(' '.join(list_to_vals(ans)))",
+      "starter": "class Solution:\n    def addTwoNumbers(self, l1, l2):\n        return None",
+      "reference": "class Solution:\n    def addTwoNumbers(self, l1, l2):\n        dummy = ListNode(0)\n        cur = dummy\n        carry = 0\n        while l1 is not None or l2 is not None or carry:\n            v1 = l1.val if l1 is not None else 0\n            v2 = l2.val if l2 is not None else 0\n            total = v1 + v2 + carry\n            carry = total // 10\n            cur.next = ListNode(total % 10)\n            cur = cur.next\n            if l1 is not None:\n                l1 = l1.next\n            if l2 is not None:\n                l2 = l2.next\n        return dummy.next",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

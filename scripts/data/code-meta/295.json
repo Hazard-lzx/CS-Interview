@@ -1,0 +1,34 @@
+{
+  "lcId": 295,
+  "slug": "find-median-from-data-stream",
+  "title": "295. 数据流的中位数",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        while (line != null && line.trim().isEmpty()) line = br.readLine();\n        if (line == null) return;\n        int q = Integer.parseInt(line.trim());\n        MedianFinder mf = new MedianFinder();\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < q; i++) {\n            line = br.readLine();\n            while (line != null && line.trim().isEmpty()) line = br.readLine();\n            if (line == null) break;\n            StringTokenizer st = new StringTokenizer(line);\n            if (!st.hasMoreTokens()) continue;\n            String op = st.nextToken().toLowerCase();\n            if (op.equals(\"addnum\")) {\n                int v = Integer.parseInt(st.nextToken());\n                mf.addNum(v);\n            } else if (op.equals(\"findmedian\")) {\n                double res = mf.findMedian();\n                sb.append(String.format(Locale.US, \"%.1f\", res)).append('\\n');\n            }\n        }\n        System.out.print(sb);\n    }\n}\n",
+      "starter": "class MedianFinder {\n\n    public MedianFinder() {\n\n    }\n\n    public void addNum(int num) {\n\n    }\n\n    public double findMedian() {\n        return 0.0;\n    }\n}\n",
+      "reference": "class MedianFinder {\n    private PriorityQueue<Integer> small;\n    private PriorityQueue<Integer> large;\n\n    public MedianFinder() {\n        small = new PriorityQueue<>(Collections.reverseOrder());\n        large = new PriorityQueue<>();\n    }\n\n    public void addNum(int num) {\n        small.offer(num);\n        large.offer(small.poll());\n        if (large.size() > small.size()) {\n            small.offer(large.poll());\n        }\n    }\n\n    public double findMedian() {\n        if (small.size() > large.size()) {\n            return small.peek();\n        }\n        return (small.peek() + large.peek()) / 2.0;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport heapq\nfrom typing import List, Optional\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    q = int(data[idx]); idx += 1\n    mf = MedianFinder()\n    out = []\n    for _ in range(q):\n        if idx >= len(data):\n            break\n        op = data[idx].lower(); idx += 1\n        if op == 'addnum':\n            if idx >= len(data):\n                break\n            v = int(data[idx]); idx += 1\n            mf.addNum(v)\n        elif op == 'findmedian':\n            res = mf.findMedian()\n            out.append(\"%.1f\" % (res,))\n    if out:\n        print(\"\\n\".join(out))\n\n_main()\n",
+      "starter": "class MedianFinder:\n\n    def __init__(self):\n        pass\n\n    def addNum(self, num: int) -> None:\n        pass\n\n    def findMedian(self) -> float:\n        return 0.0\n",
+      "reference": "class MedianFinder:\n\n    def __init__(self):\n        self.small = []  # max-heap (store negated values), lower half\n        self.large = []  # min-heap, upper half\n\n    def addNum(self, num: int) -> None:\n        heapq.heappush(self.small, -num)\n        heapq.heappush(self.large, -heapq.heappop(self.small))\n        if len(self.large) > len(self.small):\n            heapq.heappush(self.small, -heapq.heappop(self.large))\n\n    def findMedian(self) -> float:\n        if len(self.small) > len(self.large):\n            return float(-self.small[0])\n        return (-self.small[0] + self.large[0]) / 2.0\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __tokens = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (t) { return t.length > 0; });\nlet __p = 0;\nconst __q = __tokens.length > 0 ? parseInt(__tokens[__p++], 10) : 0;\nconst __mf = new MedianFinder();\nconst __out = [];\nfor (let __i = 0; __i < __q && __p < __tokens.length; __i++) {\n    const __op = __tokens[__p++].toLowerCase();\n    if (__op === 'addnum') {\n        const __v = parseInt(__tokens[__p++], 10);\n        __mf.addNum(__v);\n    } else if (__op === 'findmedian') {\n        let __r = __mf.findMedian();\n        if (__r === 0) __r = 0;\n        __out.push(__r.toFixed(1));\n    }\n}\nif (__out.length > 0) console.log(__out.join('\\n'));\n",
+      "starter": "var MedianFinder = function() {\n\n};\n\nMedianFinder.prototype.addNum = function(num) {\n\n};\n\nMedianFinder.prototype.findMedian = function() {\n    return 0.0;\n};\n",
+      "reference": "var MedianFinder = function() {\n    var makeHeap = function(cmp) {\n        var a = [];\n        return {\n            size: function() { return a.length; },\n            peek: function() { return a[0]; },\n            push: function(x) {\n                a.push(x);\n                var i = a.length - 1;\n                while (i > 0) {\n                    var par = (i - 1) >> 1;\n                    if (cmp(a[i], a[par]) < 0) {\n                        var t = a[i]; a[i] = a[par]; a[par] = t;\n                        i = par;\n                    } else break;\n                }\n            },\n            pop: function() {\n                var top = a[0];\n                var last = a.pop();\n                if (a.length > 0) {\n                    a[0] = last;\n                    var i = 0, n = a.length;\n                    while (true) {\n                        var l = 2 * i + 1, r = 2 * i + 2, m = i;\n                        if (l < n && cmp(a[l], a[m]) < 0) m = l;\n                        if (r < n && cmp(a[r], a[m]) < 0) m = r;\n                        if (m === i) break;\n                        var t = a[i]; a[i] = a[m]; a[m] = t;\n                        i = m;\n                    }\n                }\n                return top;\n            }\n        };\n    };\n    this.lo = makeHeap(function(x, y) { return y - x; });\n    this.hi = makeHeap(function(x, y) { return x - y; });\n};\n\nMedianFinder.prototype.addNum = function(num) {\n    this.lo.push(num);\n    this.hi.push(this.lo.pop());\n    if (this.hi.size() > this.lo.size()) {\n        this.lo.push(this.hi.pop());\n    }\n};\n\nMedianFinder.prototype.findMedian = function() {\n    if (this.lo.size() > this.hi.size()) return this.lo.peek();\n    return (this.lo.peek() + this.hi.peek()) / 2.0;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "lcId": 53,
+  "slug": "maximum-subarray",
+  "title": "53. 最大子数组和",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringBuilder sb = new StringBuilder();\n        String line;\n        while ((line = br.readLine()) != null) sb.append(line).append(' ');\n        StringTokenizer st = new StringTokenizer(sb.toString());\n        if (!st.hasMoreTokens()) return;\n        int n = Integer.parseInt(st.nextToken());\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = Integer.parseInt(st.nextToken());\n        System.out.println(new Solution().maxSubArray(nums));\n    }\n}",
+      "starter": "class Solution {\n    public int maxSubArray(int[] nums) {\n        return 0;\n    }\n}",
+      "reference": "class Solution {\n    public int maxSubArray(int[] nums) {\n        int best = nums[0], cur = nums[0];\n        for (int i = 1; i < nums.length; i++) {\n            cur = Math.max(nums[i], cur + nums[i]);\n            best = Math.max(best, cur);\n        }\n        return best;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nsys.setrecursionlimit(100000)",
+      "driver": "data = sys.stdin.read().strip().split()\nif data:\n    n = int(data[0])\n    nums = list(map(int, data[1:1 + n]))\n    ans = Solution().maxSubArray(nums)\n    print(ans)",
+      "starter": "class Solution:\n    def maxSubArray(self, nums):\n        return 0",
+      "reference": "class Solution:\n    def maxSubArray(self, nums):\n        cur = best = nums[0]\n        for x in nums[1:]:\n            cur = max(x, cur + x)\n            best = max(best, cur)\n        return best",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const data = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/);\nconst n = parseInt(data[0], 10);\nconst nums = [];\nfor (let i = 1; i <= n; i++) nums.push(parseInt(data[i], 10));\nconsole.log(maxSubArray(nums));",
+      "starter": "var maxSubArray = function(nums) {\n    return 0;\n};",
+      "reference": "var maxSubArray = function(nums) {\n    let best = nums[0];\n    let cur = nums[0];\n    for (let i = 1; i < nums.length; i++) {\n        cur = Math.max(nums[i], cur + nums[i]);\n        best = Math.max(best, cur);\n    }\n    return best;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

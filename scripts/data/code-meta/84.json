@@ -1,0 +1,34 @@
+{
+  "lcId": 84,
+  "slug": "largest-rectangle-in-histogram",
+  "title": "84. 柱状图中最大的矩形",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        if (in.nextToken() == StreamTokenizer.TT_EOF) return;\n        int n = (int) in.nval;\n        int[] heights = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            heights[i] = (int) in.nval;\n        }\n        int ans = new Solution().largestRectangleArea(heights);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int largestRectangleArea(int[] heights) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public int largestRectangleArea(int[] heights) {\n        int n = heights.length;\n        int[] stack = new int[n + 1];\n        int top = 0;\n        stack[top++] = -1;\n        int best = 0;\n        for (int i = 0; i <= n; i++) {\n            int cur = (i == n) ? 0 : heights[i];\n            while (stack[top - 1] != -1 && heights[stack[top - 1]] >= cur) {\n                int h = heights[stack[--top]];\n                int left = stack[top - 1];\n                int width = i - left - 1;\n                int area = h * width;\n                if (area > best) best = area;\n            }\n            stack[top++] = i;\n        }\n        return best;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List, Optional\nsys.setrecursionlimit(100000)\n",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    n = int(data[idx]); idx += 1\n    heights = [int(x) for x in data[idx:idx + n]]\n    idx += n\n    ans = Solution().largestRectangleArea(heights)\n    print(ans)\n\n_main()\n",
+      "starter": "class Solution:\n    def largestRectangleArea(self, heights: List[int]) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def largestRectangleArea(self, heights: List[int]) -> int:\n        hs = heights + [0]\n        stack = []\n        ans = 0\n        for i, h in enumerate(hs):\n            while stack and hs[stack[-1]] > h:\n                top = stack.pop()\n                left = stack[-1] if stack else -1\n                area = hs[top] * (i - left - 1)\n                if area > ans:\n                    ans = area\n            stack.append(i)\n        return ans\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const __data = require('fs').readFileSync(0, 'utf8');\nconst __tokens = __data.split(/\\s+/).filter(function (t) { return t.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__tokens[__idx++], 10);\nconst heights = new Array(n);\nfor (let i = 0; i < n; i++) {\n    heights[i] = parseInt(__tokens[__idx++], 10);\n}\nconst __ans = largestRectangleArea(heights);\nconsole.log(__ans);\n",
+      "starter": "var largestRectangleArea = function(heights) {\n\n};\n",
+      "reference": "var largestRectangleArea = function(heights) {\n    const n = heights.length;\n    const stack = [];\n    let best = 0;\n    for (let i = 0; i <= n; i++) {\n        const cur = i === n ? 0 : heights[i];\n        while (stack.length > 0 && heights[stack[stack.length - 1]] >= cur) {\n            const top = stack.pop();\n            const h = heights[top];\n            const left = stack.length > 0 ? stack[stack.length - 1] : -1;\n            const width = i - left - 1;\n            const area = h * width;\n            if (area > best) best = area;\n        }\n        stack.push(i);\n    }\n    return best;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

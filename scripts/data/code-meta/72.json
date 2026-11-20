@@ -1,0 +1,34 @@
+{
+  "lcId": 72,
+  "slug": "edit-distance",
+  "title": "72. 编辑距离",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String l1 = br.readLine();\n        String l2 = br.readLine();\n        String word1 = (l1 == null) ? \"\" : l1.trim();\n        String word2 = (l2 == null) ? \"\" : l2.trim();\n        int ans = new Solution().minDistance(word1, word2);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int minDistance(String word1, String word2) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public int minDistance(String word1, String word2) {\n        int n = word1.length(), m = word2.length();\n        if (n == 0) return m;\n        if (m == 0) return n;\n        int[] prev = new int[m + 1];\n        int[] cur = new int[m + 1];\n        for (int j = 0; j <= m; j++) prev[j] = j;\n        for (int i = 1; i <= n; i++) {\n            cur[0] = i;\n            char c1 = word1.charAt(i - 1);\n            for (int j = 1; j <= m; j++) {\n                if (c1 == word2.charAt(j - 1)) {\n                    cur[j] = prev[j - 1];\n                } else {\n                    int best = Math.min(prev[j - 1], Math.min(prev[j], cur[j - 1]));\n                    cur[j] = best + 1;\n                }\n            }\n            int[] tmp = prev;\n            prev = cur;\n            cur = tmp;\n        }\n        return prev[m];\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "_data = sys.stdin.read().split(\"\\n\")\nword1 = _data[0].strip() if len(_data) > 0 else \"\"\nword2 = _data[1].strip() if len(_data) > 1 else \"\"\nprint(Solution().minDistance(word1, word2))\n",
+      "starter": "class Solution:\n    def minDistance(self, word1: str, word2: str) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def minDistance(self, word1: str, word2: str) -> int:\n        n, m = len(word1), len(word2)\n        if n == 0:\n            return m\n        if m == 0:\n            return n\n        prev = list(range(m + 1))\n        for i in range(1, n + 1):\n            cur = [i] + [0] * m\n            c1 = word1[i - 1]\n            for j in range(1, m + 1):\n                if c1 == word2[j - 1]:\n                    cur[j] = prev[j - 1]\n                else:\n                    a = prev[j - 1]\n                    b = prev[j]\n                    c = cur[j - 1]\n                    best = a if a < b else b\n                    if c < best:\n                        best = c\n                    cur[j] = best + 1\n            prev = cur\n        return prev[m]\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __raw = fs.readFileSync(0, 'utf8');\nconst __lines = __raw.split('\\n');\nconst word1 = (__lines[0] !== undefined ? __lines[0] : '').replace(/\\r$/, '').trim();\nconst word2 = (__lines[1] !== undefined ? __lines[1] : '').replace(/\\r$/, '').trim();\nconst __ans = minDistance(word1, word2);\nconsole.log(__ans);\n",
+      "starter": "var minDistance = function(word1, word2) {\n    return 0;\n};\n",
+      "reference": "var minDistance = function(word1, word2) {\n    var m = word1.length, n = word2.length;\n    if (m === 0) return n;\n    if (n === 0) return m;\n    var prev = new Array(n + 1);\n    var cur = new Array(n + 1);\n    for (var j = 0; j <= n; j++) prev[j] = j;\n    for (var i = 1; i <= m; i++) {\n        cur[0] = i;\n        var c1 = word1.charAt(i - 1);\n        for (var k = 1; k <= n; k++) {\n            if (c1 === word2.charAt(k - 1)) {\n                cur[k] = prev[k - 1];\n            } else {\n                var best = prev[k - 1];\n                if (prev[k] < best) best = prev[k];\n                if (cur[k - 1] < best) best = cur[k - 1];\n                cur[k] = best + 1;\n            }\n        }\n        var tmp = prev;\n        prev = cur;\n        cur = tmp;\n    }\n    return prev[n];\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

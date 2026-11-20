@@ -1,0 +1,34 @@
+{
+  "lcId": 198,
+  "slug": "house-robber",
+  "title": "198. 打家劫舍",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedInputStream(System.in));\n        if (in.nextToken() == StreamTokenizer.TT_EOF) return;\n        int n = (int) in.nval;\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        int ans = new Solution().rob(nums);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int rob(int[] nums) {\n        return 0;\n    }\n}\n",
+      "reference": "class Solution {\n    public int rob(int[] nums) {\n        int prev2 = 0;\n        int prev1 = 0;\n        for (int x : nums) {\n            int cur = Math.max(prev1, prev2 + x);\n            prev2 = prev1;\n            prev1 = cur;\n        }\n        return prev1;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\nlet idx = 0;\nconst n = parseInt(data[idx++], 10);\nconst nums = [];\nfor (let i = 0; i < n; i++) nums.push(parseInt(data[idx++], 10));\nconst ans = rob(nums);\nconsole.log(ans);",
+      "starter": "var rob = function(nums) {\n\n};",
+      "reference": "var rob = function(nums) {\n    let prev = 0, curr = 0;\n    for (const x of nums) {\n        const next = Math.max(curr, prev + x);\n        prev = curr;\n        curr = next;\n    }\n    return curr;\n};",
+      "error": null,
+      "attempts": 2
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\nsys.setrecursionlimit(100000)",
+      "driver": "def main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    nums = list(map(int, data[1:1 + n]))\n    print(Solution().rob(nums))\n\nif __name__ == '__main__':\n    main()",
+      "starter": "class Solution:\n    def rob(self, nums: List[int]) -> int:\n        return 0",
+      "reference": "class Solution:\n    def rob(self, nums: List[int]) -> int:\n        prev2 = 0\n        prev1 = 0\n        for x in nums:\n            cur = max(prev1, prev2 + x)\n            prev2 = prev1\n            prev1 = cur\n        return prev1",
+      "error": null,
+      "attempts": 3
+    }
+  }
+}

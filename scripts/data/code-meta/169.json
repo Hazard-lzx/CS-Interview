@@ -1,0 +1,34 @@
+{
+  "lcId": 169,
+  "slug": "majority-element",
+  "title": "169. 多数元素",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedReader(new InputStreamReader(System.in)));\n        in.nextToken();\n        int n = (int) in.nval;\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            nums[i] = (int) in.nval;\n        }\n        int ans = new Solution().majorityElement(nums);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int majorityElement(int[] nums) {\n        return 0;\n    }\n}\n",
+      "reference": "class Solution {\n    public int majorityElement(int[] nums) {\n        int candidate = nums[0];\n        int count = 0;\n        for (int x : nums) {\n            if (count == 0) {\n                candidate = x;\n                count = 1;\n            } else if (x == candidate) {\n                count++;\n            } else {\n                count--;\n            }\n        }\n        return candidate;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import List\n\nsys.setrecursionlimit(100000)",
+      "driver": "def _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    nums = [int(x) for x in data[1:1 + n]]\n    ans = Solution().majorityElement(nums)\n    print(ans)\n\n_main()",
+      "starter": "class Solution:\n    def majorityElement(self, nums: List[int]) -> int:\n        return 0",
+      "reference": "class Solution:\n    def majorityElement(self, nums: List[int]) -> int:\n        candidate = None\n        count = 0\n        for x in nums:\n            if count == 0:\n                candidate = x\n                count = 1\n            elif x == candidate:\n                count += 1\n            else:\n                count -= 1\n        return candidate",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __tokens = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__tokens[__idx++], 10);\nconst nums = new Array(n);\nfor (let i = 0; i < n; i++) {\n    nums[i] = parseInt(__tokens[__idx++], 10);\n}\nconst __ans = majorityElement(nums);\nconsole.log(__ans);\n",
+      "starter": "var majorityElement = function(nums) {\n\n};\n",
+      "reference": "var majorityElement = function(nums) {\n    var candidate = nums[0];\n    var count = 0;\n    for (var i = 0; i < nums.length; i++) {\n        if (count === 0) {\n            candidate = nums[i];\n            count = 1;\n        } else if (nums[i] === candidate) {\n            count++;\n        } else {\n            count--;\n        }\n    }\n    return candidate;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

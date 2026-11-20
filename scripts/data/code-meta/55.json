@@ -1,0 +1,34 @@
+{
+  "lcId": 55,
+  "slug": "jump-game",
+  "title": "55. 跳跃游戏",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    private static BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n    private static StringTokenizer st = null;\n\n    private static String next() throws IOException {\n        while (st == null || !st.hasMoreTokens()) {\n            String line = br.readLine();\n            if (line == null) return null;\n            st = new StringTokenizer(line);\n        }\n        return st.nextToken();\n    }\n\n    public static void main(String[] args) throws IOException {\n        String first = next();\n        if (first == null) return;\n        int n = Integer.parseInt(first.trim());\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            String t = next();\n            nums[i] = (t == null) ? 0 : Integer.parseInt(t.trim());\n        }\n        boolean ans = new Solution().canJump(nums);\n        System.out.println(ans ? \"true\" : \"false\");\n    }\n}\n",
+      "starter": "class Solution {\n    public boolean canJump(int[] nums) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public boolean canJump(int[] nums) {\n        int reach = 0;\n        int n = nums.length;\n        for (int i = 0; i < n; i++) {\n            if (i > reach) return false;\n            long r = (long) i + nums[i];\n            if (r > reach) reach = (int) Math.min(r, (long) n - 1);\n            if (reach >= n - 1) return true;\n        }\n        return reach >= n - 1;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport math\nfrom typing import List, Optional, Dict, Set, Tuple\nfrom collections import deque, defaultdict, Counter\nimport heapq\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "\ndef _main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    idx = 0\n    n = int(data[idx]); idx += 1\n    nums = []\n    for i in range(n):\n        nums.append(int(data[idx])); idx += 1\n    ans = Solution().canJump(nums)\n    print(\"true\" if ans else \"false\")\n\n_main()\n",
+      "starter": "class Solution:\n    def canJump(self, nums: List[int]) -> bool:\n        return False\n",
+      "reference": "class Solution:\n    def canJump(self, nums: List[int]) -> bool:\n        n = len(nums)\n        farthest = 0\n        for i in range(n):\n            if i > farthest:\n                return False\n            if i + nums[i] > farthest:\n                farthest = i + nums[i]\n            if farthest >= n - 1:\n                return True\n        return True\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8').split(/\\s+/).filter(function (s) { return s.length > 0; });\nlet __idx = 0;\nconst n = parseInt(__data[__idx++], 10);\nconst nums = [];\nfor (let i = 0; i < n; i++) {\n    nums.push(parseInt(__data[__idx++], 10));\n}\nconst __ans = canJump(nums);\nconsole.log(__ans ? 'true' : 'false');\n",
+      "starter": "var canJump = function(nums) {\n    return false;\n};\n",
+      "reference": "var canJump = function(nums) {\n    var reach = 0;\n    var n = nums.length;\n    for (var i = 0; i < n; i++) {\n        if (i > reach) return false;\n        var cur = i + nums[i];\n        if (cur > reach) reach = cur;\n        if (reach >= n - 1) return true;\n    }\n    return true;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

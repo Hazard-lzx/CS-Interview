@@ -1,0 +1,34 @@
+{
+  "lcId": 394,
+  "slug": "decode-string",
+  "title": "394. 字符串解码",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        String s = (line == null) ? \"\" : line.trim();\n        String ans = new Solution().decodeString(s);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public String decodeString(String s) {\n\n    }\n}\n",
+      "reference": "class Solution {\n    public String decodeString(String s) {\n        Deque<Integer> countStack = new ArrayDeque<>();\n        Deque<StringBuilder> strStack = new ArrayDeque<>();\n        StringBuilder cur = new StringBuilder();\n        int num = 0;\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (c >= '0' && c <= '9') {\n                num = num * 10 + (c - '0');\n            } else if (c == '[') {\n                countStack.push(num);\n                num = 0;\n                strStack.push(cur);\n                cur = new StringBuilder();\n            } else if (c == ']') {\n                int k = countStack.pop();\n                StringBuilder prev = strStack.pop();\n                for (int j = 0; j < k; j++) prev.append(cur);\n                cur = prev;\n            } else {\n                cur.append(c);\n            }\n        }\n        return cur.toString();\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom collections import deque\n\nsys.setrecursionlimit(100000)\n",
+      "driver": "\ndef _main():\n    data = sys.stdin.read()\n    s = data.strip()\n    ans = Solution().decodeString(s)\n    sys.stdout.write(str(ans) + \"\\n\")\n\n\n_main()\n",
+      "starter": "class Solution:\n    def decodeString(self, s: str) -> str:\n        return \"\"\n",
+      "reference": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []\n        cur = []\n        num = 0\n        for ch in s:\n            if '0' <= ch <= '9':\n                num = num * 10 + (ord(ch) - 48)\n            elif ch == '[':\n                stack.append((cur, num))\n                cur = []\n                num = 0\n            elif ch == ']':\n                prev, k = stack.pop()\n                prev.append(''.join(cur) * k)\n                cur = prev\n            else:\n                cur.append(ch)\n        return ''.join(cur)\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst __data = fs.readFileSync(0, 'utf8');\nconst __lines = __data.split('\\n');\nlet __idx = 0;\nwhile (__idx < __lines.length && __lines[__idx].trim() === '') __idx++;\nconst s = __idx < __lines.length ? __lines[__idx].trim() : '';\nconst __ans = decodeString(s);\nconsole.log(__ans);\n",
+      "starter": "var decodeString = function(s) {\n    return \"\";\n};\n",
+      "reference": "var decodeString = function(s) {\n    const numStack = [];\n    const strStack = [];\n    let cur = '';\n    let num = 0;\n    for (let i = 0; i < s.length; i++) {\n        const c = s[i];\n        if (c >= '0' && c <= '9') {\n            num = num * 10 + (c.charCodeAt(0) - 48);\n        } else if (c === '[') {\n            numStack.push(num);\n            strStack.push(cur);\n            num = 0;\n            cur = '';\n        } else if (c === ']') {\n            const k = numStack.pop();\n            const prev = strStack.pop();\n            let repeated = '';\n            for (let j = 0; j < k; j++) repeated += cur;\n            cur = prev + repeated;\n        } else {\n            cur += c;\n        }\n    }\n    return cur;\n};\n",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

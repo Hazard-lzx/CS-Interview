@@ -1,0 +1,34 @@
+{
+  "lcId": 1,
+  "slug": "two-sum",
+  "title": "1. 两数之和",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        int n = Integer.parseInt(br.readLine().trim());\n        int[] nums = new int[n];\n        StringTokenizer st = new StringTokenizer(br.readLine().trim());\n        for (int i = 0; i < n; i++) nums[i] = Integer.parseInt(st.nextToken());\n        int target = Integer.parseInt(br.readLine().trim());\n        int[] ans = new Solution().twoSum(nums, target);\n        if (ans.length == 2 && ans[0] > ans[1]) {\n            int t = ans[0];\n            ans[0] = ans[1];\n            ans[1] = t;\n        }\n        StringBuilder sb = new StringBuilder();\n        sb.append(ans[0]).append(' ').append(ans[1]);\n        System.out.println(sb.toString());\n    }\n}",
+      "starter": "class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        return new int[0];\n    }\n}",
+      "reference": "class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        Map<Long, Integer> map = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            long need = (long) target - nums[i];\n            Integer j = map.get(need);\n            if (j != null) {\n                return new int[]{j, i};\n            }\n            map.put((long) nums[i], i);\n        }\n        return new int[0];\n    }\n}",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nsys.setrecursionlimit(100000)",
+      "driver": "data = sys.stdin.read().split()\nif data:\n    n = int(data[0])\n    nums = list(map(int, data[1:1 + n]))\n    target = int(data[1 + n])\n    ans = Solution().twoSum(nums, target)\n    a, b = ans[0], ans[1]\n    if a > b:\n        a, b = b, a\n    print(a, b)",
+      "starter": "class Solution:\n    def twoSum(self, nums, target):\n        return []",
+      "reference": "class Solution:\n    def twoSum(self, nums, target):\n        seen = {}\n        for i, num in enumerate(nums):\n            need = target - num\n            if need in seen:\n                return [seen[need], i]\n            seen[num] = i\n        return []",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const data = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/);\nconst n = parseInt(data[0], 10);\nconst nums = data.slice(1, 1 + n).map(Number);\nconst target = parseInt(data[1 + n], 10);\nconst ans = twoSum(nums, target);\nlet a = ans[0], b = ans[1];\nif (a > b) { const t = a; a = b; b = t; }\nconsole.log(a + ' ' + b);",
+      "starter": "var twoSum = function(nums, target) {\n    return [];\n};",
+      "reference": "var twoSum = function(nums, target) {\n    const map = new Map();\n    for (let i = 0; i < nums.length; i++) {\n        const need = target - nums[i];\n        if (map.has(need)) return [map.get(need), i];\n        map.set(nums[i], i);\n    }\n    return [];\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

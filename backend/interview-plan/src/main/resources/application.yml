@@ -1,0 +1,62 @@
+server:
+  port: 8085
+
+spring:
+  # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
+  # （不入 git，换机器/重新克隆需重建，缺失时占位符无法解析、启动直接报错）
+  # 生产部署：SPRING_PROFILES_ACTIVE=prod，用同名环境变量注入
+  profiles:
+    active: dev
+  application:
+    name: interview-plan
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 参数（utf8/时区/allowPublicKeyRetrieval）写在 dev 的完整 JDBC URL 里，勿省略
+    url: ${MYSQL_URL}
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR}
+  # Kafka：消费 plan.behavior.event（QUIZ/INTERVIEW 行为事件）+ judge.result（生成 JUDGE 事件）
+  kafka:
+    bootstrap-servers: ${KAFKA_ADDR}
+    consumer:
+      group-id: plan-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      # 事件落库成功才提交位移，避免消费丢失
+      ack-mode: manual
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+# 服务间共享密钥（调用 question /internal 接口与 ai-service 的 X-Internal-Token）
+internal-token: ${INTERNAL_TOKEN}
+
+# question 服务内部接口（知识点名 / 题目知识点）。留空走 Nacos 服务发现
+question:
+  service:
+    url: ${QUESTION_SERVICE_URL:}
+
+# ai-service 周计划生成（内网直连，不经网关，X-Internal-Token 鉴权）
+ai-service:
+  base-url: ${AI_SERVICE_URL}
+  # LLM 生成 4 周计划较慢，超时兜底后走规则降级
+  read-timeout: 90s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.csinterview: debug

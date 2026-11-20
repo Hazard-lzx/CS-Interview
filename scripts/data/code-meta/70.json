@@ -1,0 +1,34 @@
+{
+  "lcId": 70,
+  "slug": "climbing-stairs",
+  "title": "70. 爬楼梯",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "public class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(new BufferedReader(new InputStreamReader(System.in)));\n        in.nextToken();\n        int n = (int) in.nval;\n        int ans = new Solution().climbStairs(n);\n        System.out.println(ans);\n    }\n}\n",
+      "starter": "class Solution {\n    public int climbStairs(int n) {\n        return 0;\n    }\n}\n",
+      "reference": "class Solution {\n    public int climbStairs(int n) {\n        if (n <= 2) return n;\n        int prev = 1, cur = 2;\n        for (int i = 3; i <= n; i++) {\n            int next = prev + cur;\n            prev = cur;\n            cur = next;\n        }\n        return cur;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nimport math\nfrom collections import *\nfrom typing import *\nsys.setrecursionlimit(100000)\n",
+      "driver": "data = sys.stdin.read().split()\nn = int(data[0])\nprint(Solution().climbStairs(n))\n",
+      "starter": "class Solution:\n    def climbStairs(self, n: int) -> int:\n        return 0\n",
+      "reference": "class Solution:\n    def climbStairs(self, n: int) -> int:\n        a, b = 1, 1\n        for _ in range(n - 1):\n            a, b = b, a + b\n        return b\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).filter(s => s.length > 0);\nconst n = parseInt(data[0], 10);\nconsole.log(climbStairs(n));",
+      "starter": "var climbStairs = function(n) {\n\n};",
+      "reference": "var climbStairs = function(n) {\n    if (n <= 2) return n;\n    let prev = 1, cur = 2;\n    for (let i = 3; i <= n; i++) {\n        const next = prev + cur;\n        prev = cur;\n        cur = next;\n    }\n    return cur;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

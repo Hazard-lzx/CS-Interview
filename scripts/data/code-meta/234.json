@@ -1,0 +1,34 @@
+{
+  "lcId": 234,
+  "slug": "palindrome-linked-list",
+  "title": "234. 回文链表",
+  "metas": {
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;\n",
+      "driver": "class ListNode {\n    int val;\n    ListNode next;\n    ListNode() {}\n    ListNode(int val) { this.val = val; }\n    ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n}\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        if (line == null || line.trim().isEmpty()) return;\n        int n = Integer.parseInt(line.trim());\n        int[] arr = new int[n];\n        String line2 = br.readLine();\n        if (line2 != null && !line2.trim().isEmpty()) {\n            StringTokenizer st = new StringTokenizer(line2);\n            for (int i = 0; i < n; i++) arr[i] = Integer.parseInt(st.nextToken());\n        }\n        ListNode dummy = new ListNode(0);\n        ListNode cur = dummy;\n        for (int i = 0; i < n; i++) {\n            cur.next = new ListNode(arr[i]);\n            cur = cur.next;\n        }\n        System.out.println(new Solution().isPalindrome(dummy.next));\n    }\n}\n",
+      "starter": "class Solution {\n    public boolean isPalindrome(ListNode head) {\n        return false;\n    }\n}\n",
+      "reference": "class Solution {\n    public boolean isPalindrome(ListNode head) {\n        if (head == null || head.next == null) return true;\n        ListNode slow = head, fast = head;\n        while (fast.next != null && fast.next.next != null) {\n            slow = slow.next;\n            fast = fast.next.next;\n        }\n        ListNode secondHalf = reverse(slow.next);\n        ListNode p1 = head, p2 = secondHalf;\n        boolean ok = true;\n        while (p2 != null) {\n            if (p1.val != p2.val) { ok = false; break; }\n            p1 = p1.next;\n            p2 = p2.next;\n        }\n        slow.next = reverse(secondHalf);\n        return ok;\n    }\n\n    private ListNode reverse(ListNode node) {\n        ListNode prev = null;\n        while (node != null) {\n            ListNode nxt = node.next;\n            node.next = prev;\n            prev = node;\n            node = nxt;\n        }\n        return prev;\n    }\n}\n",
+      "error": null,
+      "attempts": 1
+    },
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom typing import Optional\n\nsys.setrecursionlimit(100000)\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n",
+      "driver": "def main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    vals = list(map(int, data[1:1 + n]))\n    dummy = ListNode(0)\n    cur = dummy\n    for v in vals:\n        cur.next = ListNode(v)\n        cur = cur.next\n    ans = Solution().isPalindrome(dummy.next)\n    print(\"true\" if ans else \"false\")\n\nmain()\n",
+      "starter": "class Solution:\n    def isPalindrome(self, head: ListNode) -> bool:\n        return False\n",
+      "reference": "class Solution:\n    def isPalindrome(self, head: ListNode) -> bool:\n        if not head or not head.next:\n            return True\n        slow = fast = head\n        while fast and fast.next:\n            slow = slow.next\n            fast = fast.next.next\n        prev = None\n        cur = slow\n        while cur:\n            nxt = cur.next\n            cur.next = prev\n            prev = cur\n            cur = nxt\n        p1, p2 = head, prev\n        while p2:\n            if p1.val != p2.val:\n                return False\n            p1 = p1.next\n            p2 = p2.next\n        return True\n",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst tokens = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nconst n = tokens[0];\nconst vals = tokens.slice(1, 1 + n);\nfunction ListNode(val, next) { this.val = val; this.next = next === undefined ? null : next; }\nlet head = null;\nfor (let i = n - 1; i >= 0; i--) {\n    head = new ListNode(vals[i], head);\n}\nconst ans = isPalindrome(head);\nconsole.log(ans ? 'true' : 'false');",
+      "starter": "var isPalindrome = function(head) {\n    \n};",
+      "reference": "var isPalindrome = function(head) {\n    if (!head || !head.next) return true;\n    let slow = head, fast = head;\n    while (fast.next && fast.next.next) {\n        slow = slow.next;\n        fast = fast.next.next;\n    }\n    let prev = null, cur = slow.next;\n    while (cur) {\n        const nxt = cur.next;\n        cur.next = prev;\n        prev = cur;\n        cur = nxt;\n    }\n    let p = head, q = prev;\n    while (q) {\n        if (p.val !== q.val) return false;\n        p = p.next;\n        q = q.next;\n    }\n    return true;\n};",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

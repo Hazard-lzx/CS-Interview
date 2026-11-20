@@ -1,0 +1,34 @@
+{
+  "lcId": 108,
+  "slug": "convert-sorted-array-to-bst",
+  "title": "108. 将有序数组转换为二叉搜索树",
+  "metas": {
+    "python3": {
+      "status": "ok",
+      "prelude": "import sys\nfrom collections import deque\nsys.setrecursionlimit(100000)\n\nclass TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right",
+      "driver": "import sys\nfrom collections import deque\n\ndef main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    n = int(data[0])\n    nums = list(map(int, data[1:1+n]))\n    root = Solution().sortedArrayToBST(nums)\n    res = []\n    q = deque([root])\n    while q:\n        node = q.popleft()\n        if node is None:\n            res.append('null')\n        else:\n            res.append(str(node.val))\n            q.append(node.left)\n            q.append(node.right)\n    while res and res[-1] == 'null':\n        res.pop()\n    print(' '.join(res))\n\nif __name__ == '__main__':\n    main()",
+      "starter": "class Solution:\n    def sortedArrayToBST(self, nums):\n        return None",
+      "reference": "class Solution:\n    def sortedArrayToBST(self, nums):\n        def build(l, r):\n            if l > r:\n                return None\n            mid = (l + r + 1) // 2\n            node = TreeNode(nums[mid])\n            node.left = build(l, mid - 1)\n            node.right = build(mid + 1, r)\n            return node\n        return build(0, len(nums) - 1)",
+      "error": null,
+      "attempts": 1
+    },
+    "javascript": {
+      "status": "ok",
+      "prelude": "",
+      "driver": "const fs = require('fs');\nconst raw = fs.readFileSync(0, 'utf8').trim();\nif (raw.length === 0) {\n    console.log('');\n    process.exit(0);\n}\nconst tokens = raw.split(/\\s+/).filter(s => s.length > 0);\nconst n = parseInt(tokens[0], 10);\nconst nums = tokens.slice(1, n + 1).map(Number);\n\nclass TreeNode {\n    constructor(val, left = null, right = null) {\n        this.val = val;\n        this.left = left;\n        this.right = right;\n    }\n}\n\nconst root = sortedArrayToBST(nums);\nconst res = [];\nconst queue = [root];\nlet head = 0;\nwhile (head < queue.length) {\n    const node = queue[head++];\n    if (node === null) {\n        res.push(null);\n        continue;\n    }\n    res.push(node.val);\n    queue.push(node.left);\n    queue.push(node.right);\n}\nwhile (res.length > 0 && res[res.length - 1] === null) {\n    res.pop();\n}\nconsole.log(res.map(v => v === null ? 'null' : String(v)).join(' '));",
+      "starter": "var sortedArrayToBST = function(nums) {\n    return null;\n};",
+      "reference": "var sortedArrayToBST = function(nums) {\n    function build(lo, hi) {\n        if (lo > hi) return null;\n        const mid = (lo + hi + 1) >> 1;\n        const node = new TreeNode(nums[mid]);\n        node.left = build(lo, mid - 1);\n        node.right = build(mid + 1, hi);\n        return node;\n    }\n    return build(0, nums.length - 1);\n};",
+      "error": null,
+      "attempts": 1
+    },
+    "java": {
+      "status": "ok",
+      "prelude": "import java.util.*;\nimport java.io.*;",
+      "driver": "class TreeNode {\n    int val;\n    TreeNode left;\n    TreeNode right;\n    TreeNode(int x) { val = x; }\n}\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.readLine();\n        if (line == null) return;\n        int n = Integer.parseInt(line.trim());\n        int[] nums = new int[n];\n        if (n > 0) {\n            StringTokenizer st = new StringTokenizer(br.readLine());\n            for (int i = 0; i < n; i++) {\n                nums[i] = Integer.parseInt(st.nextToken());\n            }\n        }\n        TreeNode root = new Solution().sortedArrayToBST(nums);\n        List<String> res = new ArrayList<>();\n        Queue<TreeNode> q = new LinkedList<>();\n        q.offer(root);\n        while (!q.isEmpty()) {\n            TreeNode node = q.poll();\n            if (node == null) {\n                res.add(\"null\");\n            } else {\n                res.add(String.valueOf(node.val));\n                q.offer(node.left);\n                q.offer(node.right);\n            }\n        }\n        int end = res.size();\n        while (end > 0 && res.get(end - 1).equals(\"null\")) {\n            end--;\n        }\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < end; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res.get(i));\n        }\n        System.out.println(sb);\n    }\n}",
+      "starter": "class Solution {\n    public TreeNode sortedArrayToBST(int[] nums) {\n        return null;\n    }\n}",
+      "reference": "class Solution {\n    public TreeNode sortedArrayToBST(int[] nums) {\n        return build(nums, 0, nums.length - 1);\n    }\n\n    private TreeNode build(int[] nums, int lo, int hi) {\n        if (lo > hi) return null;\n        int mid = (lo + hi + 1) / 2;\n        TreeNode root = new TreeNode(nums[mid]);\n        root.left = build(nums, lo, mid - 1);\n        root.right = build(nums, mid + 1, hi);\n        return root;\n    }\n}",
+      "error": null,
+      "attempts": 1
+    }
+  }
+}

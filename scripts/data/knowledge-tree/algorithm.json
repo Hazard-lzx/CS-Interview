@@ -1,0 +1,70 @@
+{
+  "positionType": "algorithm",
+  "modules": [
+    { "name": "数学基础", "description": "线代 / 概率 / 优化", "children": [
+      "线性代数基础", "矩阵运算", "特征值与特征向量", "SVD分解", "概率基础", "常见分布",
+      "贝叶斯定理", "期望与方差", "假设检验", "置信区间", "最大似然估计", "梯度与导数",
+      "偏导与链式法则", "凸函数与凸优化", "拉格朗日乘子法", "熵与KL散度"
+    ]},
+    { "name": "机器学习基础", "description": "通用概念与评估", "children": [
+      "监督与无监督学习", "训练验证测试集", "交叉验证", "偏差与方差", "过拟合与欠拟合",
+      "正则化L1/L2", "常见损失函数", "梯度下降家族", "学习率与调参", "特征缩放",
+      "类别不平衡处理", "样本采样方法", "精确率召回率", "ROC与AUC", "F1与混淆矩阵",
+      "超参数搜索", "早停策略", "交叉熵与MSE对比", "集成学习思想", "Bagging与Boosting"
+    ]},
+    { "name": "经典机器学习算法", "description": "传统模型", "children": [
+      "线性回归", "逻辑回归", "决策树", "信息增益与基尼系数", "随机森林", "GBDT", "XGBoost",
+      "LightGBM", "CatBoost", "SVM与核函数", "KNN", "朴素贝叶斯", "K-means聚类",
+      "层次聚类与DBSCAN"
+    ]},
+    { "name": "特征工程", "description": "数据侧处理", "children": [
+      "特征提取", "特征选择", "缺失值处理", "异常值处理", "编码方式one-hot/target", "特征交叉",
+      "降维PCA", "文本特征TF-IDF"
+    ]},
+    { "name": "深度学习基础", "description": "神经网络通用机制", "children": [
+      "神经网络结构", "激活函数", "前向与反向传播", "梯度消失与爆炸", "参数初始化",
+      "批归一化BN", "层归一化LN", "Dropout", "优化器SGD/Adam", "学习率调度", "权重衰减",
+      "梯度裁剪", "数据增强", "分布式训练", "混合精度训练", "归一化方法对比"
+    ]},
+    { "name": "卷积神经网络", "description": "CNN 与视觉任务", "children": [
+      "卷积原理", "卷积核与感受野", "池化层", "padding与stride", "经典网络LeNet/AlexNet",
+      "ResNet残差连接", "MobileNet轻量化", "目标检测R-CNN系", "YOLO系列", "图像分割"
+    ]},
+    { "name": "序列模型", "description": "RNN 系与注意力起源", "children": [
+      "RNN结构", "梯度截断", "LSTM", "GRU", "双向RNN", "序列到序列Seq2Seq", "注意力机制起源",
+      "Encoder-Decoder结构"
+    ]},
+    { "name": "Transformer与大模型", "description": "LLM 核心技术", "children": [
+      "自注意力Self-Attention", "多头注意力", "位置编码", "Transformer结构", "LayerNorm位置",
+      "BERT", "GPT系列演进", "预训练与微调范式", "Scaling Law", "涌现能力", "上下文学习ICL",
+      "指令微调SFT", "LoRA低秩适配", "RLHF与DPO", "Prompt工程", "思维链CoT",
+      "RAG检索增强生成", "向量数据库", "Agent智能体", "模型量化", "KV-Cache与推理优化",
+      "长上下文技术"
+    ]},
+    { "name": "自然语言处理", "description": "NLP 任务与技术", "children": [
+      "分词与词法分析", "BPE与分词器", "词向量word2vec", "GloVe", "句向量与文本表示",
+      "文本分类", "命名实体识别", "机器翻译", "情感分析", "文本相似度", "大模型评估",
+      "生成式摘要", "幻觉与对齐问题"
+    ]},
+    { "name": "计算机视觉", "description": "CV 任务与技术", "children": [
+      "图像预处理", "图像分类任务", "目标检测指标mAP", "人脸识别", "OCR", "图像生成GAN",
+      "VAE", "扩散模型", "多模态模型CLIP", "视频理解"
+    ]},
+    { "name": "推荐系统", "description": "推荐算法与工程", "children": [
+      "推荐系统架构", "协同过滤", "矩阵分解", "点击率预估", "Wide&Deep", "序列推荐",
+      "多目标优化", "召回粗排精排", "冷启动问题", "A/B测试"
+    ]},
+    { "name": "大模型应用开发", "description": "LLM 工程化", "children": [
+      "LangChain框架", "LangGraph编排", "Embedding模型", "向量检索方案", "RAG工程化",
+      "Function Calling", "MCP协议", "多Agent协作", "流式输出SSE", "LLM缓存与降级"
+    ]},
+    { "name": "MLOps与工程", "description": "训练部署与工具链", "children": [
+      "Python工程化", "NumPy与Pandas", "PyTorch基础", "autograd机制", "模型保存与部署",
+      "ONNX与TensorRT", "推理服务设计", "GPU与显存管理", "实验管理", "数据标注"
+    ]},
+    { "name": "算法与数据结构", "description": "编程基础（热题100挂载）", "children": [
+      "数组与双指针", "滑动窗口", "二分查找", "链表", "栈与队列", "哈希表", "二叉树",
+      "堆与优先队列", "图论基础", "动态规划", "贪心与回溯", "排序算法"
+    ]}
+  ]
+}
