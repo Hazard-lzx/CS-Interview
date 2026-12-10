@@ -74,8 +74,10 @@ public class AiInterviewClient {
     }
 
     /** 用户发言（SSE 回复） */
-    public HttpResponse<InputStream> message(String threadId, String content, KeyResolveVO key, long userId) {
-        return postSse("/ai/interview/" + threadId + "/message", Map.of("content", content), key, userId);
+    public HttpResponse<InputStream> message(String threadId, String content, String requestId,
+                                             KeyResolveVO key, long userId) {
+        return postSse("/ai/interview/" + threadId + "/message",
+                Map.of("content", content, "requestId", requestId), key, userId);
     }
 
     /** 主动结束（SSE 收尾） */

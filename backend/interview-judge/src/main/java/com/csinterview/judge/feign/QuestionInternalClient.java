@@ -8,12 +8,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 
 /**
- * question 服务内部客户端（M8：判题前拉取题目限制 + 全量用例）。
+ * 业务单体（interview-app）内部客户端：判题前拉取题目限制 + 全量用例。
  *
- * <p>url 留空走 Nacos 服务发现（lb://interview-question）；
- * 本机联调可用 QUESTION_SERVICE_URL 指定直连地址。</p>
+ * <p>使用静态 URL（容器内为 Docker Compose 服务名，本机默认回环地址），
+ * 可通过 APP_SERVICE_URL 覆盖。</p>
  */
-@FeignClient(name = "interview-question", url = "${question.service.url:}")
+@FeignClient(name = "interview-app",
+        url = "${app.service.url:http://127.0.0.1:8081}")
 public interface QuestionInternalClient {
 
     @GetMapping("/internal/questions/{id}/test-cases")

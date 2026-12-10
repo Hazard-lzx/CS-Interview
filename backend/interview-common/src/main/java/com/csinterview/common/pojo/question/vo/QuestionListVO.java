@@ -26,4 +26,7 @@ public class QuestionListVO {
     private Integer status;
 
     private List<String> kpNames;
+
+    /** 知识点 ID，与 kpNames 同序 */
+    private List<Long> kpIds;
 }

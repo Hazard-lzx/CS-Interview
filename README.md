@@ -7,12 +7,11 @@
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python" alt="Python">
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi" alt="FastAPI">
   <img src="https://img.shields.io/badge/LangGraph-1.1-1C3C3C?style=flat&logo=langchain" alt="LangGraph">
-  <img src="https://img.shields.io/badge/Nacos-2.3-FF6A00?style=flat&logo=alibabacloud" alt="Nacos">
   <img src="https://img.shields.io/badge/go--judge-1.13-00ADD8?style=flat&logo=go" alt="go-judge">
   <img src="https://img.shields.io/badge/Vue%203-4FC08D?style=flat&logo=vuedotjs" alt="Vue 3">
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript" alt="TypeScript">
   <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat&logo=mysql" alt="MySQL">
-  <img src="https://img.shields.io/badge/Redis-7-DC382D?style=flat&logo=redis" alt="Redis">
+  <img src="https://img.shields.io/badge/Redis-8-DC382D?style=flat&logo=redis" alt="Redis">
   <img src="https://img.shields.io/badge/Elasticsearch-8.x-005571?style=flat&logo=elasticsearch" alt="Elasticsearch">
   <img src="https://img.shields.io/badge/Kafka-3.7-231F20?style=flat&logo=apachekafka" alt="Kafka">
   <img src="https://img.shields.io/badge/Vite-5-646CFF?style=flat&logo=vite" alt="Vite">
@@ -20,9 +19,11 @@
 
 ## 项目简介
 
-**CS Interview** 是一个面向计算机专业求职者的 AI 模拟面试与学习平台：多轮对话 AI 面试官（八股追问 + 算法编程 + **真实沙箱判题**）、AI 面试报告、刷题中心（选择题 / 简答题 AI 评分 / 算法题判题）、错题本、知识点掌握度画像与 AI 周计划，并支持**简历驱动**的加权组卷与项目深挖面试。
+**CS Interview** 是一个面向计算机专业求职者的 AI 模拟面试与学习平台：产品落地页 + 工作台、多轮对话 AI 面试官（八股追问 + 算法编程 + **真实沙箱判题**）、AI 面试报告、刷题中心（选择题 / 简答题 AI 评分 / 算法题判题 / 刷题记录）、错题本、知识点掌握度画像与 AI 周计划，并支持**简历驱动**的加权组卷与项目深挖面试。
 
-后端为 **Spring Cloud 微服务架构**：按业务域拆分为 gateway / user / question / interview / judge / plan 六个 Java 服务，通过 **Spring Cloud Gateway** 统一入口与鉴权、**Nacos** 注册发现、**OpenFeign** 服务间调用；AI 能力独立为 **Python ai-service**（FastAPI + LangGraph 面试官 Agent），出题权留在 Java 侧、编排表达交给 AI 侧。所有 AI 能力基于 **BYOK（自带 API Key）**，系统不内置任何大模型 Key。
+后端为 **Spring Cloud 架构**：业务域合并为单体 **interview-app**（user / question / interview / plan 四个包域，按包即模块），与 **judge 判题服务**、**gateway 网关** 三个 Java 部署单元，通过 **Spring Cloud Gateway** 统一入口与鉴权、**OpenFeign + 静态 URL** 完成 interview-app 与 judge 之间的内部调用；容器内服务通过 **Docker Compose 服务名**互相访问，不使用注册中心。AI 能力独立为 **Python ai-service**（FastAPI + LangGraph 面试官 Agent，双 Agent 隔离 + 纯函数内容护栏），出题权留在 Java 侧、编排表达交给 AI 侧。所有 AI 能力基于 **BYOK（自带 API Key）**，系统不内置任何大模型 Key。
+
+除完整平台外，`ai-service` 还提供**零依赖的 AI 面试官 Demo**（`python run_demo.py`，不连 MySQL / Redis / Kafka / Java 服务），复用生产同一套 LangGraph 面试图，适合快速体验与演示。
 
 ---
 
@@ -38,41 +39,62 @@
 │           interview-gateway :8080                    │
 │  JWT 统一鉴权 · Redis 黑名单 · Lua 令牌桶限流          │
 │  X-User-Id / X-Trace-Id 注入 · SSE 30min 专用路由     │
-└──┬──────────┬──────────┬──────────┬──────────┬──────┘
-   │ lb://    │ lb://    │ lb://    │ lb://    │ lb://
-┌──▼─────┐ ┌──▼──────┐ ┌─▼────────┐ ┌▼────────┐ ┌▼──────────┐
-│  user  │ │question │ │interview │ │  judge  │ │   plan    │
-│ :8081  │ │ :8082   │ │ :8083    │ │ :8084   │ │  :8085    │
-│        │ │         │ │          │ │         │ │           │
-│ 注册登录│ │题库/刷题 │ │会话/SSE  │ │判题编排  │ │掌握度 EMA │
-│ BYOK   │ │ES 检索  │ │组卷/报告 │ │go-judge │ │画像/周计划 │
-│ 简历OSS│ │错题本   │ │断线重连  │ │Kafka回传│ │仪表盘     │
-└──┬─────┘ └──┬──────┘ └────┬─────┘ └────┬────┘ └─────┬─────┘
-   │          │             │            │            │
-   │     OpenFeign + X-Internal-Token 内部鉴权            │
-   │                                                     │
-┌──▼─────────▼─────────────▼────────────▼─────────────▼──┐
-│           Nacos 注册中心 :8848/9848                      │
-└────────────────────────────────────────────────────────┘
+└──┬──────────────────────────────────┬────────────────┘
+   │ http://interview-app:8081        │ http://interview-judge:8082
+┌──▼──────────────────────────────┐ ┌▼──────────┐
+│        interview-app :8081      │ │   judge   │
+│  （四域按包拆分的业务单体）        │ │  :8082    │
+│                                 │ │           │
+│ user      注册登录/BYOK/简历OSS  │ │判题编排    │
+│ question  题库/ES检索/刷题/错题本│ │go-judge   │
+│ interview 会话/SSE/组卷/报告     │ │Kafka回传  │
+│ plan      掌握度EMA/画像/周计划  │ │           │
+└──┬──────────────────────────────┘ └────┬──────┘
+   │                                     │
+   │   OpenFeign 静态 URL + X-Internal-Token（judge 拉题、ai-service 回调）
+   │   judge → http://interview-app:8081
+   │   app   → http://interview-judge:8082 / http://ai-service:8000
+   │   ai    → http://interview-app:8081
+   │
 ┌──────────┐ ┌────────┐ ┌────────────┐ ┌─────────┐ ┌──────────────┐
-│  MySQL   │ │ Redis  │ │Elastic-    │ │ Kafka   │ │ go-judge     │
-│  8.0     │ │ 7      │ │search 8+ik │ │ 3.7     │ │ 沙箱 :5050    │
-│ 20张表   │ │缓存/限流│ │题目检索     │ │异步事件  │ │ JDK17/Py3/Node│
+│  MySQL   │ │ Redis  │ │ES 8.13+ik │ │ Kafka   │ │ go-judge     │
+│  8.0     │ │ 8      │ │ 题目检索   │ │ 3.7     │ │ 沙箱 :5050    │
+│ 22张表   │ │缓存/限流│ │ ik 分词    │ │异步事件  │ │ JDK17/Py3/Node│
 └──────────┘ └────────┘ └────────────┘ └────┬────┘ └──────────────┘
 ┌────────────────────────────┐              │
 │  ai-service :8000 (FastAPI) │◄──Kafka─────┘
-│  LangGraph 面试官 Agent 图   │
-│  简答评分/报告/周计划/简历解析│──► BYOK 任意 OpenAI 兼容大模型
+│  LangGraph 13 节点面试官图   │
+│  双 Agent（提问官/评分官）    │
+│  内容护栏/评分/报告/周计划    │──► BYOK 任意 OpenAI 兼容大模型
 └────────────────────────────┘
 ```
 
 **关键链路：**
 - **统一入口**：前端所有请求经 Gateway（JWT 解析 → Redis 黑名单校验 → 注入 `X-User-Id / X-User-Role / X-Trace-Id` 身份头 → Redis Lua 令牌桶限流：AI 接口 10 次/分钟、普通接口 60 次/分钟），下游服务只信网关头
-- **服务间调用**：OpenFeign（Nacos 负载均衡）+ `X-Internal-Token` 共享密钥；ai-service 仅内网可达
-- **面试编排链路**：interview 按弱项优先 / 简历加权组卷（出题权在 Java 侧）→ ai-service LangGraph 面试官图（开场 → 八股追问 → 算法编程 → 收尾）→ SSE 事件透传前端（stage / token / message_done / interrupt / judge_update / final）
+- **服务间调用**：OpenFeign 使用静态 URL（Compose 内为 Docker DNS 服务名）+ `X-Internal-Token` 共享密钥；ai-service 仅内网可达
+- **面试编排链路**：interview 按弱项优先 / 简历加权组卷（出题权在 Java 侧）→ ai-service LangGraph 13 节点面试官图（开场自我介绍 → 八股问答 → 算法编程 → 收尾），提问官与评分官双 Agent 隔离，纯函数推进分数归一、评分越界、rubric 泄漏与追问证据审计 → SSE 事件透传前端（stage / token / message_done / interrupt / judge_update / final）
 - **判题链路**：算法代码提交 → judge 服务 → go-judge 沙箱（题目代码三段拼接：prelude + 用户代码 + driver，隐藏用例不下发前端）→ Kafka 异步回传 → AI 面试官点评后继续面试
 - **异步 AI 链路**：简历上传 → OSS → Kafka `ai.resume.parse` → 结构化解析回调落库；面试结束 → Kafka `ai.report.generate` → 四维报告生成
 - **全链路追踪**：Gateway 生成 `X-Trace-Id` → 各服务 MDC 日志 → OpenFeign / httpx 透传
+
+**Kafka 可靠性语义：**
+- 消费失败按有限次指数退避重试；耗尽的原始消息进入 `<topic>.dlq`，DLQ 发布成功后才提交 offset
+- Python 消费端可通过 `KAFKA_CONSUMER_MAX_ATTEMPTS` / `KAFKA_RETRY_BACKOFF_SECONDS` 调整重试
+- Java 消费端统一使用 `DefaultErrorHandler + DeadLetterPublishingRecoverer`；业务失败必须抛出，禁止 `finally { ack }`
+- 判题结果先落 `judge_task`（含 `failed_case`），再同步发布 Kafka；发布失败时重投从数据库重建事件
+- 行为事件以 `event_key` 唯一键幂等落库；消息落库与派发使用唯一键保证断线重试幂等
+
+## 部署模型：单实例面试运行时
+
+`interview-app` 是**单写者服务**，不支持水平扩容或自动扩缩容。SSE Emitter 注册表、同一会话的串行队列、上游 AI 流取消机制均为进程内状态；Gateway 使用静态地址指向唯一实例。
+
+- 实例重启会断开正在进行的 SSE，客户端按 1s/2s/4s/8s/15s 退避重连。
+- 已完成消息从 MySQL 回放，面试阶段与 Agent 状态从 Redis LangGraph checkpoint 恢复。
+- 用户发言使用客户端 `requestId` 和数据库唯一键保证断线重试幂等。
+- 已落库但未完成派发的回答会在恢复任务中检查 AI checkpoint：未处理则重新派发，已处理则回写完成状态。
+- 未完成的 token 片段不会回放；重启瞬间的 AI 回复可能出现一次重驱动。
+
+不要通过 Nginx Sticky Session、增加 app 副本或给 Kafka consumer 动态设置实例级 group 来伪装多实例支持。需要零中断发布或多实例 SSE 时，必须另行实现 Redis 事件分发、分布式会话锁和流所有权迁移。
 
 ---
 
@@ -93,7 +115,9 @@
 ### 3. 智能刷题与错题本
 - 选择题：提交即时判分 + 解析
 - 简答题：AI 评分（命中考点 / 遗漏考点 / 提升建议），Kafka 异步评分 + 前端轮询
+- 刷题记录：按类型 / 结果分页回看，支持从记录跳转原题复习
 - 错题本：自动收录错题，按错误类型筛选，复习打卡
+- 题目纠错：用户提交纠错 → 管理员按题目维度处理
 
 ### 4. 题库与知识树
 - **LeetCode 热题 100**（带难度与算法标签）、**500+ 道八股题**（后端 / 前端 / 算法 / 测试运维四大方向）
@@ -114,6 +138,11 @@
 - 支持多平台：deepseek / 阿里云百炼 / moonshot / 智谱 / openai / 硅基流动 / 自定义 OpenAI 兼容地址
 - Key 服务端 AES 加密落库，前端仅脱敏回显；请求级注入，不落日志
 - 一键连通性测试（延迟 + token 消耗）、近 30 天按 Key / 按日用量统计
+- 平台目录接口下发预置 Base URL 与推荐模型，前端下拉即选
+
+### 8. 产品落地页与零依赖 Demo
+- `/` 产品落地页：未登录可浏览能力介绍、使用流程与评分报告示例，登录后直达工作台；登录态路由守卫 + 站内 redirect 校验
+- `ai-service` Demo：`python run_demo.py` 一键启动，浏览器内填 Key 即可完整走一遍「选岗 → 自我介绍 → 八股追问 → 代码点评 → 评估报告」，仅依赖浏览器 localStorage 与 SQLite，方便无中间件环境演示（详见 `ai-service/DEMO.md`）
 
 ---
 
@@ -123,15 +152,15 @@
 | 技术 | 版本 | 用途 |
 |------|------|------|
 | Spring Boot | 3.2.5 | 应用框架（父 POM 统一版本管理） |
-| Spring Cloud | 2023.0.1 | 微服务治理（Gateway / OpenFeign / LoadBalancer） |
-| Spring Cloud Alibaba | 2023.0.1.2 | Nacos 注册发现 |
+| Spring Cloud | 2023.0.1 | Spring Cloud Gateway / OpenFeign |
 | Spring Security + JJWT | 0.12.6 | JWT 签发与校验（access 2h / refresh 7d） |
 | MyBatis-Plus | 3.5.5 | ORM / MySQL 操作 |
 | Spring Data Redis | - | 缓存 / Token 黑名单 / Lua 限流 |
-| Spring Data Elasticsearch | - | 题目全文检索（ik 分词） |
+| Spring Data Elasticsearch | - | 题目全文检索（ik 分词，ES 8.13.4） |
 | Spring Kafka | - | 异步事件（简历解析、判题回传、报告生成） |
 | MapStruct | 1.5.x | 对象映射 |
 | Alibaba OSS | - | 简历文件存储 |
+| JUnit 5 + Spring Boot Test | - | 幂等 / 消费者 / 掌握度等服务端单测 |
 
 ### AI 服务（Python）
 | 技术 | 用途 |
@@ -142,17 +171,20 @@
 | aiokafka | 异步事件消费（解析 / 报告 / 评分） |
 | redis-py | 面试会话 checkpoint / 短期缓存 |
 | httpx | 回调 Java 内部接口（HTTP/1.1） |
+| SQLite | Demo 模式的会话与报告存储（零中间件依赖） |
+| pytest + pytest-asyncio | 护栏 / 路由 / 图执行 / Kafka 单测 |
 
 ### 前端
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| Vue 3 | 3.4（Composition API + `<script setup>`） | 前端框架 |
-| TypeScript | 5.x | 类型安全 |
+| Vue 3 | 3.5（Composition API + `<script setup>`） | 前端框架 |
+| TypeScript | 5.6 | 类型安全 |
 | Vite | 5.x | 构建工具（dev proxy 指向网关） |
 | Element Plus | 2.x | UI 组件库 |
 | Monaco Editor | - | 代码编辑器（刷题 / 面试编程） |
 | ECharts | 5.x | 雷达图 / 仪表盘可视化 |
 | Pinia / Vue Router / Axios | - | 状态 / 路由 / 请求 |
+| marked + DOMPurify | - | 报告 Markdown 渲染与 XSS 清洗 |
 | SSE | - | 面试对话流式渲染 |
 
 ### AI 模型（BYOK，任意 OpenAI 兼容平台）
@@ -163,11 +195,10 @@
 ### 数据库 & 中间件
 | 组件 | 用途 |
 |------|------|
-| MySQL 8.0 | 业务数据（20 张表） |
-| Redis 7 | 缓存 / Token 黑名单 / 限流 / LangGraph checkpoint |
-| Elasticsearch 8 + ik | 题目检索 |
+| MySQL 8.0 | 业务数据（22 张表） |
+| Redis 8 | 缓存 / Token 黑名单 / 限流 / LangGraph checkpoint |
+| Elasticsearch 8.13 + ik | 题目检索 |
 | Kafka 3.7（KRaft） | 异步事件解耦 |
-| Nacos 2.3 | 服务注册发现 |
 | go-judge 1.13 | 判题沙箱（privileged，内存受限） |
 
 ---
@@ -177,49 +208,56 @@
 ```
 cs-interview/
 ├── backend/                              # Maven 多模块（父 POM 统一版本）
-│   ├── interview-common/                 # 公共组件 + 共享数据类（DTO/VO/Entity/Feign 契约）
+│   ├── interview-common/                 # 公共组件 + 共享数据类（DTO/VO/Entity/消息事件契约）
 │   │   └── com.csinterview.common.pojo
 │   ├── interview-gateway/                # 网关 :8080
 │   │   └── filter/                       # JWT 认证（优先）→ Redis 黑名单 → Lua 限流 → 身份头注入
-│   ├── interview-user/                   # 用户 :8081
-│   │   └── user/                         # 注册登录 / 用户资料 / BYOK Key / 简历(OSS+Kafka)
-│   ├── interview-question/               # 题库 :8082
-│   │   └── question/                     # 题库 / ES 检索 / 刷题评分 / 错题本 / 知识树 / 组卷
-│   ├── interview-interview/              # 面试 :8083
-│   │   └── interview/                    # 会话 CRUD / SSE 桥接 / 组卷 / 报告 / 断线重连
-│   ├── interview-judge/                  # 判题 :8084
-│   │   └── judge/                        # 判题编排 / go-judge 客户端 / Kafka 回传消费
-│   ├── interview-plan/                   # 学习 :8085
-│   │   └── plan/                         # 掌握度 EMA / 画像 / 仪表盘 / AI 周计划
+│   ├── interview-app/                    # 业务单体 :8081（四域按包拆分，域间本地注入）
+│   │   ├── user/                         # 注册登录 / 用户资料 / BYOK Key / 简历(OSS+Kafka)
+│   │   ├── question/                     # 题库 / ES 检索 / 刷题评分 / 错题本 / 知识树 / 组卷
+│   │   ├── interview/                    # 会话 CRUD / SSE 桥接 / 组卷 / 报告 / 断线重连
+│   │   ├── plan/                         # 掌握度 EMA / 画像 / 仪表盘 / AI 周计划
+│   │   └── src/test/                     # 判题结果消费 / SSE 幂等 / 掌握度幂等 / 计划删除等单测
+│   ├── interview-judge/                  # 判题 :8082（独立进程：沙箱隔离 + 独立扩缩容）
+│   │   ├── judge/                        # 判题编排 / go-judge 客户端 / Kafka 回传消费
+│   │   └── src/test/                     # 判题任务消费 / 模型目录等单测
 │   └── pom.xml
 │
 ├── ai-service/                           # Python AI 服务 :8000
 │   ├── app/
-│   │   ├── interview/                    # LangGraph 面试官图（graph/nodes/state/context/prompts）
-│   │   ├── main.py                       # 路由注册（/health /ai/** /internal/**）
+│   │   ├── interview/                    # LangGraph 13 节点面试图（graph/nodes/state/context/prompts/guards）
+│   │   ├── demo/                         # 零依赖 Demo（独立 FastAPI 应用 + 内置题库 + SQLite）
+│   │   ├── main.py                       # 生产入口路由（/health /ai/**）
 │   │   ├── llm.py                        # BYOK 四要素请求级注入（contextvar）
-│   │   ├── kafka_io.py                   # aiokafka 消费者（解析/报告/评分/变式题）
+│   │   ├── kafka_io.py                   # aiokafka 消费者（解析/报告/评分）
 │   │   ├── report_generate.py            # P5 面试报告生成
 │   │   ├── quiz_evaluate.py              # P6 简答评分
 │   │   ├── plan_generate.py              # P8 周计划生成
 │   │   ├── resume_parse.py               # P10 简历结构化解析
 │   │   └── settings.py                   # 配置（环境变量占位）
 │   ├── scripts/gen_code_meta.py          # LeetCode 代码脚手架生成管线（LLM + 沙箱验证）
-│   ├── tests/
+│   ├── tests/                            # 护栏 / 路由 / 全图 / Kafka 单测（pytest）
+│   ├── run_demo.py                       # Demo 一键启动（:8090）
+│   ├── DEMO.md                           # Demo 使用说明
+│   ├── demo-shots/                       # Demo 截图
 │   └── requirements.txt
 │
 ├── frontend/                             # Vue 3 + TS 前端
+│   ├── nginx.conf                        # SSE 禁缓冲 + 30min 超时
 │   └── src/
-│       ├── views/                        # Login/Register/QuestionBank/Practice/InterviewList/
-│       │                                 # InterviewRoom/Resume/StudyCenter/Dashboard/Profile
-│       ├── components/                   # 业务组件
+│       ├── views/                        # Landing/Login/Register/Dashboard/InterviewList/
+│       │                                 # InterviewRoom/QuestionBank/Practice/QuizRecords/
+│       │                                 # Resume/StudyCenter/Profile
+│       ├── components/                   # 业务组件（报告弹窗等）
 │       ├── stores/                       # Pinia
 │       ├── api/                          # Axios 封装
-│       └── router/
+│       ├── utils/                        # Monaco/ECharts 懒加载、代码草稿、AI 就绪判断等
+│       ├── constants/                    # 共享常量
+│       └── router/                       # 路由 + 登录守卫 + redirect 安全校验
 │
 ├── docker/                               # 容器化部署
-│   ├── docker-compose.yml                # 全家桶编排（13 个服务）
-│   ├── mysql/init/                       # 建表 + 题库数据 SQL（首次启动自动执行）
+│   ├── docker-compose.yml                # 全家桶编排（11 个服务）
+│   ├── mysql/init/                       # 建表 + 题库数据 SQL（首次启动自动执行，01~05）
 │   ├── es/                               # ES+ik 镜像 / question 索引初始化
 │   ├── go-judge/Dockerfile               # 判题沙箱镜像
 │   └── .env.example                      # 环境变量模板
@@ -229,9 +267,9 @@ cs-interview/
 │   ├── gen_question_sql.py               # LeetCode 热题 100 → SQL
 │   ├── gen_quiz_sql.py                   # 八股题库 → SQL
 │   ├── gen_code_meta_sql.py              # 代码脚手架 → SQL
-│   └── data/                             # 生成源数据（JSON）
+│   ├── data/                             # 生成源数据（JSON）
+│   └── out/                              # 生成产物
 │
-├── docs/                                 # 设计文档（计划书/总体设计/数据库/接口契约/Prompt 体系）
 └── README.md
 ```
 
@@ -251,22 +289,39 @@ cs-interview/
 cd docker
 cp .env.example .env
 
-# 2. 一键构建并启动全家桶（6 中间件 + 6 Java 服务 + ai-service + 前端）
+# 2. 一键构建并启动全家桶（5 中间件 + 3 Java 服务 + ai-service + 前端 + es-init 初始化任务）
 docker compose up -d --build
 
-# 3. 等待全部 healthy（首次构建 20~60 分钟：容器内编译 6 个 Java 服务 + 前端构建）
+# 3. 等待全部 healthy（首次构建 20~60 分钟：容器内编译 3 个 Java 服务 + 前端构建）
 docker compose ps
 
-# 4. 打开前端 http://localhost:8088
-#    注册账号登录，或使用内置验收账号：m2tester / test123456
+# 4. 打开 http://localhost:8088
+#    首页为产品落地页，注册 / 登录后进入工作台
+#    也可使用内置验收账号：m2tester / test123456
 ```
 
 说明：
-- MySQL 首次启动自动执行 `docker/mysql/init/` 全量 DDL + 题库数据导入；ES 由 `es-init` 一次性任务自动创建 ik 索引，无需手动执行
+- MySQL 首次启动自动执行 `docker/mysql/init/` 全量 DDL + 题库数据导入（01-schema / 02-knowledge-tree / 03-leetcode-hot100 / 04-quiz / 05-code-meta）；ES 由 `es-init` 一次性任务自动创建 ik 索引，无需手动执行
 - go-judge 以 privileged 运行（沙箱隔离必需），内置 JDK17 / Python3 / Node 三种语言
+- Java 服务通过 Docker Compose 服务名和静态 URL 互通，无需额外部署注册中心
 - 前端 Nginx 已配置 SSE 专用 location（禁缓冲 + 30 分钟超时），面试间 token 流正常打字机输出
 - AI 功能需登录后在「个人中心 → API Key 管理」添加自己的 Key 并测试通过
 - 简历功能需自配阿里云 OSS（不配置不影响其他功能），教程见下文「简历功能 OSS 配置（可选）」
+
+---
+
+## AI 面试官 Demo（零依赖，可选）
+
+只想快速体验 AI 面试、不想拉起整套中间件时，可直接运行 Demo：
+
+```bash
+cd ai-service
+pip install -r requirements.txt
+python run_demo.py
+# 浏览器打开 http://127.0.0.1:8090
+```
+
+Demo 复用生产同一套 LangGraph 面试图与 SSE 协议，但不连 MySQL / Redis / Kafka / Java 服务，面试记录落本地 SQLite（`demo_interviews.db`）；模型 Key 由浏览器 localStorage 保存并随请求头传入，不落库。端口占用可用 `DEMO_PORT=8091` 覆盖。完整说明见 [ai-service/DEMO.md](ai-service/DEMO.md)。
 
 ---
 
@@ -293,10 +348,10 @@ OSS_ACCESS_KEY_SECRET=...                            # 你的 AccessKey Secret
 OSS_BUCKET=你的 Bucket 名称
 ```
 
-重启 user 服务使配置生效：
+重启业务服务使配置生效：
 
 ```bash
-docker compose restart interview-user
+docker compose up -d interview-app
 ```
 
 ### 4. 验证
@@ -312,22 +367,24 @@ docker compose restart interview-user
 
 ```bash
 # 1. 只起中间件
-cd docker && docker compose up -d mysql redis es es-init kafka nacos go-judge
+cd docker && docker compose up -d mysql redis es es-init kafka go-judge
 
 # 2. ai-service（:8000）
 cd ai-service
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
-# 环境变量：AI_INTERNAL_TOKEN / KAFKA_ADDR / REDIS_URL / USER_SERVICE_URL / INTERVIEW_SERVICE_URL
+# 环境变量：INTERNAL_TOKEN / KAFKA_ADDR / REDIS_URL / USER_SERVICE_URL / INTERVIEW_SERVICE_URL（后两者均指向 interview-app）
 
-# 3. Java 服务（IDE 或命令行，注册到 Nacos 后由网关 LB 转发）
+# 3. Java 服务（IDE 或命令行，网关与 Feign 使用静态 URL 转发）
 cd backend
 mvn -DskipTests package
-# 各服务按 application.yml 默认端口启动；环境相关项为裸占位符，
+# interview-app（8081）/ interview-gateway（8080）/ interview-judge（8082）；
+# 环境相关项为裸占位符，
 # 本机开发在 src/main/resources/application-dev.yml 供值（已 gitignore，需自行创建）：
-#   MYSQL_URL / MYSQL_USERNAME / MYSQL_PASSWORD / NACOS_ADDR / KAFKA_ADDR
+#   MYSQL_URL / MYSQL_USERNAME / MYSQL_PASSWORD / KAFKA_ADDR
 #   REDIS_HOST / REDIS_PORT / REDIS_PASSWORD / ES_URIS / ES_PASSWORD
-#   JWT_SECRET / BYOK_AES_KEY / INTERNAL_TOKEN / GOJUDGE_ADDR(judge) / OSS_*(user，可选)
+#   JWT_SECRET / BYOK_AES_KEY / INTERNAL_TOKEN / GOJUDGE_ADDR(judge) / OSS_*(可选)
+#   APP_SERVICE_URL / JUDGE_SERVICE_URL / AI_SERVICE_URL（跨主机联调时覆盖，默认回环地址）
 
 # 4. 前端 dev server（:5173，/api 代理见 vite.config.ts）
 cd frontend
@@ -335,7 +392,24 @@ npm install
 npm run dev
 ```
 
-端口速查：网关 **8080**（唯一 API 入口）｜前端 5173(dev) / 8088(compose)｜ai-service 8000｜go-judge 5050。
+端口速查：网关 **8080**（唯一 API 入口）｜前端 5173(dev) / 8088(compose)｜ai-service 8000｜Demo 8090｜go-judge 5050。
+
+---
+
+## 测试
+
+```bash
+# Java：服务端单测（SSE 幂等 / 判题结果消费 / 掌握度幂等 / 计划删除等）
+cd backend
+mvn test
+
+# Python：护栏 / 路由 / 全图 / Kafka 消费单测
+cd ai-service
+pip install pytest pytest-asyncio
+pytest tests
+```
+
+`ai-service/tests/smoke_live.py` 为需要真实模型 Key 的联调冒烟脚本，默认不随 `pytest tests` 执行。
 
 ---
 
@@ -343,33 +417,41 @@ npm run dev
 
 所有请求经网关 `http://localhost:8080` 转发，统一响应体 `{code, message, data}`；服务间内部接口（`/internal/**`）不走网关。
 
-### 认证与用户（user 服务）
+### 认证与用户（interview-app · user 域）
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /api/auth/register | 注册 |
 | POST | /api/auth/login | 登录（返回 access/refresh token） |
 | POST | /api/auth/refresh | 刷新 token |
-| POST | /api/auth/logout | 登出（Token 进 Redis 黑名单） |
+| POST | /api/auth/logout | 登出（需 Authorization；access/refresh Token 进 Redis 黑名单） |
 | GET/PUT | /api/user/me | 当前用户信息 / 更新资料 |
 | GET/POST/PUT/DELETE | /api/keys | BYOK Key 管理（CRUD，脱敏回显） |
+| GET | /api/keys/catalog | 平台目录（预置 Base URL / 推荐模型） |
 | POST | /api/keys/{id}/test | Key 连通性测试 |
 | GET | /api/keys/usage | 近 N 天用量统计 |
 | POST/GET | /api/resumes | 简历上传（PDF/DOCX ≤10MB）/ 列表 |
-| PUT | /api/resumes/{id} | 修正解析结果 |
+| GET/PUT/DELETE | /api/resumes/{id} | 详情 / 修正解析结果 / 删除 |
+| POST | /api/resumes/{id}/reparse | 重新解析 |
 | PUT | /api/resumes/{id}/activate | 设为生效简历 |
 
-### 题库与刷题（question 服务）
+### 题库与刷题（interview-app · question 域）
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | /api/questions | 分页列表（type/岗位/难度/知识点/keyword 走 ES） |
+| GET | /api/questions/search | 关键词检索（ES） |
 | GET | /api/questions/{id} | 详情（算法题含 sample 用例与 starter 代码） |
 | GET | /api/questions/random | 组卷（弱项优先 / 简历加权 / 纯随机） |
 | GET | /api/kp/tree | 知识点树 |
 | POST | /api/quiz/submit/objective | 选择题提交（同步判分） |
 | POST | /api/quiz/submit/essay | 简答题提交（异步 AI 评分） |
 | GET | /api/quiz/evaluation/{id} | 轮询评分结果 |
+| GET | /api/quiz/records | 刷题记录分页（按类型 / 结果） |
 | GET | /api/quiz/stats | 刷题统计 |
 | GET | /api/wrong-book | 错题本（复习打卡） |
+| POST | /api/questions/{questionId}/corrections/{correctionId}/handle | 题目纠错处理（提交侧见前端题面入口） |
+| GET/PUT/DELETE | /api/admin/questions/{id} | 题目管理：详情 / 编辑 / 删除 |
+| PUT | /api/admin/questions/{id}/online | 题目上架 |
+| PUT | /api/admin/questions/{id}/offline | 题目下架 |
 
 ### 判题（judge 服务）
 | 方法 | 路径 | 说明 |
@@ -378,19 +460,19 @@ npm run dev
 | GET | /api/judge/submissions/{submissionNo} | 查询结果（AC/WA/TLE/MLE/CE + 用例详情） |
 | GET | /api/judge/submissions | 提交记录分页 |
 
-### 模拟面试（interview 服务）
+### 模拟面试（interview-app · interview 域）
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST/GET | /api/interviews | 创建面试（可开简历模式）/ 历史列表 |
 | GET | /api/interviews/{id} | 会话详情（消息回放，用于断线重连） |
 | GET | /api/interviews/{id}/stream | **SSE** 对话流（stage/token/message_done/interrupt/judge_update/final） |
-| POST | /api/interviews/{id}/messages | 用户发言（AI 回复经 SSE 推送） |
+| POST | /api/interviews/{id}/messages | 用户发言（`requestId + content` 幂等提交，AI 回复经 SSE 推送） |
 | POST | /api/interviews/{id}/code-submit | 算法环节提交代码（转 judge，AI 点评后继续） |
 | POST | /api/interviews/{id}/end | 结束面试（进入收尾 + 报告生成） |
 | GET | /api/interviews/{id}/report | 面试报告（轮询） |
 | GET | /api/interviews/stats | 面试统计（场次/平均分/雷达历史） |
 
-### 学习中心（plan 服务）
+### 学习中心（interview-app · plan 域）
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET/PUT | /api/profile | 目标岗位 / deadline / 自评水平 |
@@ -398,6 +480,9 @@ npm run dev
 | POST | /api/plans/generate | AI 生成周计划 |
 | GET | /api/plans/{id} | 计划详情（plan_item 树） |
 | POST | /api/plans/{id}/items/{itemId}/check | 计划项打卡 |
+| DELETE | /api/plans/{id} | 删除计划 |
+
+> 内部接口：`/internal/**`（Key 解析、简历解析结果回调、判题用例拉取、报告落库等）仅内网可达，需 `X-Internal-Token`。
 
 ---
 

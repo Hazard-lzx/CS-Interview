@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import * as echarts from 'echarts'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import * as echarts from 'echarts/core'
+import { RadarChart } from 'echarts/charts'
+import { RadarComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import type { InterviewReportVO } from '@/types'
 
-const props = defineProps<{ modelValue: boolean; report: InterviewReportVO | null }>()
-const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void }>()
+// 按需注册：仅雷达图 + 提示框 + Canvas 渲染，避免整包 ECharts
+echarts.use([RadarChart, RadarComponent, TooltipComponent, CanvasRenderer])
+
+const props = defineProps<{ modelValue: boolean; report: InterviewReportVO | null; error?: string }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', v: boolean): void
+  (e: 'retry'): void
+}>()
 
 const visible = computed({
   get: () => props.modelValue,
@@ -19,7 +28,7 @@ const DIM_NAMES: Record<string, string> = {
 }
 
 const chartEl = ref<HTMLDivElement>()
-let chart: echarts.ECharts | null = null
+let chart: ReturnType<typeof echarts.init> | null = null
 
 function renderRadar(report: InterviewReportVO) {
   if (!chartEl.value) return
@@ -63,7 +72,16 @@ watch(
   { immediate: true },
 )
 
+function onResize() {
+  chart?.resize()
+}
+
+onMounted(() => {
+  window.addEventListener('resize', onResize)
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', onResize)
   chart?.dispose()
   chart = null
 })
@@ -77,12 +95,32 @@ onBeforeUnmount(() => {
     :close-on-click-modal="false"
     data-testid="report-dialog"
   >
-    <div v-if="!report || report.status === 0" v-loading="true" class="generating" element-loading-text="报告生成中">
+    <div v-if="error" class="failed">
+      <el-alert type="error" :closable="false" title="报告获取失败" :description="error" />
+      <p class="retry-hint">可点击下方重试，或关闭弹窗后重新点击「查看报告」</p>
+      <el-button
+        type="primary"
+        class="retry-btn"
+        data-testid="report-retry"
+        @click="emit('retry')"
+        >重新获取</el-button
+      >
+    </div>
+
+    <div v-else-if="!report || report.status === 0" v-loading="true" class="generating" element-loading-text="报告生成中">
       <p>报告生成中，请稍候…（约 30-60 秒，将自动刷新）</p>
     </div>
 
     <div v-else-if="report.status === 2" class="failed">
-      <el-alert type="error" :closable="false" title="报告生成失败" :description="report.summary" />
+      <el-alert type="error" :closable="false" title="报告生成失败" :description="report.summary ?? ''" />
+      <p class="retry-hint">可点击下方重新获取；若仍失败，说明报告生成服务异常</p>
+      <el-button
+        type="primary"
+        class="retry-btn"
+        data-testid="report-retry"
+        @click="emit('retry')"
+        >重新获取</el-button
+      >
     </div>
 
     <div v-else class="report-body">
@@ -141,6 +179,14 @@ onBeforeUnmount(() => {
   padding: 24px;
   text-align: center;
   color: var(--ci-text-3);
+}
+.retry-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ci-text-3);
+}
+.retry-btn {
+  margin-top: 14px;
 }
 .score-row {
   display: flex;

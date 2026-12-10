@@ -1,4 +1,4 @@
-"""P6 八股简答评分（docs/05-Prompt体系设计.md §6）
+"""P6 八股简答评分
 
 - LLM 调用统一走 llm.py BYOK 适配层（LangChain ChatOpenAI + 实例缓存）
 - Kafka 消费与 HTTP 调试通道共用 evaluate()；评分后 token 用量回传 user 服务
@@ -10,7 +10,7 @@ import re
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app import kafka_io, settings
-from app.internal import KeyResolveError, report_usage, resolve_key
+from app.internal import KeyResolveError, TransientInternalError, report_usage, resolve_key
 from app.llm import get_chat_model, usage_of
 
 logger = logging.getLogger("ai-service.quiz_evaluate")
@@ -112,8 +112,7 @@ def strip_code_fence(text: str) -> str:
 async def handle_evaluate_message(req: dict) -> None:
     """Kafka 消息处理（由 kafka_io 分发）：校验 → 解析 Key → 评分 → 回发 ai.quiz.result"""
     if req.get("evaluationId") is None or req.get("userId") is None:
-        logger.error("ai.quiz.evaluate missing evaluationId/userId, skip: %s", req)
-        return
+        raise ValueError("ai.quiz.evaluate missing evaluationId/userId")
 
     evaluation_id = req["evaluationId"]
     user_id = req["userId"]
@@ -143,6 +142,9 @@ async def handle_evaluate_message(req: dict) -> None:
             "quiz evaluated, evaluationId=%s score=%s verdict=%s",
             evaluation_id, result["score"], result["verdict"],
         )
+    except TransientInternalError:
+        # user 服务 5xx/网络故障是瞬时的：抛回框架重试，不能回发一个永久 error 覆盖评分结果。
+        raise
     except (KeyResolveError, EvaluateError) as e:
         base["error"] = str(e)[:200]
         logger.warning("quiz evaluate failed, evaluationId=%s error=%s", evaluation_id, e)

@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 用户备考画像（M9）：目标岗位 / 备考截止 / 自评水平，供周计划生成使用。
+ * 用户备考画像：目标岗位 / 备考截止 / 自评水平，供周计划生成使用。
  */
 @Data
 @TableName("user_profile")

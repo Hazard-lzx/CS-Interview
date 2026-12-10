@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 判题用题数据（judge 服务专用内部契约，M8）。
+ * 判题用题数据（judge 服务专用内部契约）。
  *
  * <p>question 服务 GET /internal/questions/{id}/test-cases 返回：
  * 题目限制（时限/内存/限定语言）+ 全量测试用例（含隐藏用例，

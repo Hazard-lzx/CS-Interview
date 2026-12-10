@@ -1,5 +1,5 @@
 server:
-  port: 8084
+  port: 8082
 
 spring:
   # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
@@ -15,11 +15,7 @@ spring:
     url: ${MYSQL_URL}
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR}
-  # Kafka：判题任务消费 + 结果分发（M8，01 文档 §4.3）
+  # Kafka：判题任务消费 + 结果分发
   kafka:
     bootstrap-servers: ${KAFKA_ADDR}
     producer:
@@ -42,6 +38,11 @@ mybatis-plus:
     banner: false
     db-config:
       id-type: auto
+
+# interview-app 内部接口静态地址：容器内使用 Docker Compose 服务名。
+app:
+  service:
+    url: ${APP_SERVICE_URL:http://127.0.0.1:8081}
 
 # go-judge 沙箱（criyle/executorserver，虚机 Docker 部署）
 gojudge:

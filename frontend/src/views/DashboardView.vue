@@ -14,15 +14,22 @@ const TYPE_LABEL: Record<string, string> = {
   hr: 'HR 行为面',
 }
 const STATUS_LABEL: Record<number, string> = { 0: '待开始', 1: '进行中', 2: '已结束', 3: '可恢复' }
-const STATUS_TAG: Record<number, string> = { 0: 'info', 1: 'success', 2: '', 3: 'warning' }
+const STATUS_TAG: Record<number, string> = { 0: 'danger', 1: 'success', 2: 'primary', 3: 'warning' }
+const TODO_TYPE_LABEL: Record<string, string> = {
+  quiz: '八股复习',
+  interview: '模拟面试',
+  review: '错题回顾',
+}
 
 /* ---------------- 数据 ---------------- */
 const dash = ref<DashboardVO | null>(null)
 const recent = ref<InterviewSessionVO[]>([])
 const activePlan = ref<StudyPlanVO | null>(null)
 const todoItems = ref<PlanItemVO[]>([])
+const todoWeek = ref<number | null>(null)
 const loading = ref(true)
-const checking = ref(0)
+/** 正在提交打卡的计划项 ID，防止重复请求 */
+const checkingItems = ref<Set<number>>(new Set())
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -57,7 +64,19 @@ async function load() {
       const plan = plans.value.find((p) => p.status === 1) || plans.value[0] || null
       if (plan) {
         activePlan.value = plan.items?.length ? plan : await planApi.detail(plan.id).catch(() => plan)
-        todoItems.value = (activePlan.value?.items || []).filter((i) => i.status === 0).slice(0, 5)
+        const pending = (activePlan.value?.items || []).filter((i) => i.status === 0)
+        // 只展示当前最早未完成周的任务：完成一项后不会被后面周次的任务顶上来
+        const week = pending.length
+          ? Math.min(...pending.map((i) => Number(i.weekNo) || 1))
+          : null
+        todoWeek.value = week
+        todoItems.value = pending
+          .filter((i) => week == null || (Number(i.weekNo) || 1) === week)
+          .sort((a, b) => (a.dayNo ?? 99) - (b.dayNo ?? 99) || a.id - b.id)
+      } else {
+        activePlan.value = null
+        todoWeek.value = null
+        todoItems.value = []
       }
     }
   } finally {
@@ -66,18 +85,44 @@ async function load() {
 }
 
 async function checkItem(item: PlanItemVO) {
-  if (!activePlan.value) return
-  checking.value = item.id
+  if (!activePlan.value || checkingItems.value.has(item.id)) return
+  const planId = activePlan.value.id
+  checkingItems.value.add(item.id)
   try {
-    await planApi.check(activePlan.value.id, item.id)
+    await planApi.check(planId, item.id)
     item.status = 1
     todoItems.value = todoItems.value.filter((i) => i.id !== item.id)
     ElMessage.success('打卡完成')
   } catch {
     /* 拦截器已提示 */
   } finally {
-    checking.value = 0
+    checkingItems.value.delete(item.id)
   }
+}
+
+/** 弱项 / 强项 → 对应知识点题库 */
+function goKp(kp: { kpId: number; kpName: string }) {
+  router.push({
+    path: '/practice',
+    query: { tab: 'bank', kpId: String(kp.kpId), kpName: kp.kpName },
+  })
+}
+
+/** 计划项 → 对应练习入口 */
+function openPlanItem(item: PlanItemVO) {
+  if (!item.resourceType) return
+  if (item.resourceType === 'interview') {
+    router.push('/interviews')
+    return
+  }
+  const query: Record<string, string> = {
+    tab: item.resourceType === 'review' ? 'wrong' : 'bank',
+  }
+  if (activePlan.value?.targetPosition) query.positionType = activePlan.value.targetPosition
+  const kpId = item.kpIds?.[0]
+  if (kpId != null) query.kpId = String(kpId)
+  if (item.resourceType === 'review') query.status = '1'
+  router.push({ path: '/practice', query })
 }
 
 function fmt(t: string | null) {
@@ -88,7 +133,7 @@ const quickEntries = [
   { path: '/interviews', title: '开始模拟面试', desc: 'AI 多轮追问 · 即出报告', icon: 'mic', hot: true },
   { path: '/practice', title: '刷题', desc: '选择 · 简答 · 算法判题', icon: 'code' },
   { path: '/study', title: '学习中心', desc: '掌握度 · 学习计划', icon: 'book' },
-  { path: '/resume', title: '我的简历', desc: '上传解析 · 简历驱动面试', icon: 'doc' },
+  { path: '/resume', title: '简历管理', desc: '上传解析 · 简历驱动面试', icon: 'doc' },
 ]
 
 onMounted(load)
@@ -161,7 +206,12 @@ onMounted(load)
             </div>
             <div class="session-side">
               <span v-if="s.overallScore != null" class="session-score">{{ s.overallScore }} 分</span>
-              <el-tag :type="(STATUS_TAG[s.status] as any)" size="small" effect="light">
+              <el-tag
+                :type="(STATUS_TAG[s.status] as any)"
+                size="small"
+                effect="light"
+                :class="{ 'status-ended': s.status === 2 }"
+              >
                 {{ STATUS_LABEL[s.status] }}
               </el-tag>
             </div>
@@ -173,15 +223,34 @@ onMounted(load)
       <div class="side-col">
         <div class="panel">
           <div class="panel-head">
-            <h3>今日待办</h3>
+            <h3>今日待办<small v-if="todoWeek" class="todo-week">第 {{ todoWeek }} 周</small></h3>
             <el-button v-if="activePlan" link type="primary" @click="router.push('/study')">学习计划 →</el-button>
           </div>
-          <template v-if="todoItems.length">
-            <div v-for="i in todoItems" :key="i.id" class="todo-row">
-              <button class="todo-check" :disabled="checking === i.id" title="完成打卡" @click="checkItem(i)">✓</button>
+          <div v-if="todoItems.length" class="todo-list">
+            <div
+              v-for="i in todoItems"
+              :key="i.id"
+              class="todo-row"
+              :class="{ clickable: !!i.resourceType }"
+              @click="openPlanItem(i)"
+            >
+              <button
+                class="todo-check"
+                :disabled="checkingItems.has(i.id)"
+                title="完成打卡"
+                @click.stop="checkItem(i)"
+              >
+                ✓
+              </button>
+              <div class="todo-meta">
+                <span class="todo-day">{{ i.dayNo ? `Day ${i.dayNo}` : '弹性' }}</span>
+                <span v-if="i.resourceType" class="todo-type" :data-t="i.resourceType">
+                  {{ TODO_TYPE_LABEL[i.resourceType] || i.resourceType }}
+                </span>
+              </div>
               <span class="todo-text">{{ i.content }}</span>
             </div>
-          </template>
+          </div>
           <el-empty
             v-else
             :description="activePlan ? '今日待办已完成，去学习中心看看' : '还没有学习计划，到学习中心生成一份'"
@@ -191,10 +260,17 @@ onMounted(load)
 
         <div v-if="dash?.weakPoints?.length" class="panel">
           <div class="panel-head"><h3>待加强知识点</h3></div>
-          <div v-for="kp in dash.weakPoints.slice(0, 4)" :key="kp.kpId" class="kp-row">
+          <div
+            v-for="kp in dash.weakPoints.slice(0, 4)"
+            :key="kp.kpId"
+            class="kp-row clickable"
+            role="button"
+            @click="goKp(kp)"
+          >
             <span class="kp-name">{{ kp.kpName }}</span>
             <span class="kp-bar"><i :style="{ width: Math.max(4, Math.round(kp.mastery * 100)) + '%' }" /></span>
             <span class="kp-val">{{ Math.round(kp.mastery * 100) }}%</span>
+            <span class="kp-go">→</span>
           </div>
         </div>
       </div>
@@ -204,7 +280,7 @@ onMounted(load)
 
 <style scoped>
 .page {
-  max-width: 1160px;
+  max-width: var(--ci-page-max);
   margin: 0 auto;
   padding: 32px 28px 48px;
 }
@@ -390,12 +466,30 @@ onMounted(load)
   color: var(--ci-primary-strong);
 }
 
+.todo-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+.todo-week {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ci-text-3);
+}
 .todo-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 10px 2px;
   border-top: 1px solid var(--ci-border);
+}
+.todo-row.clickable {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.todo-row.clickable:hover {
+  background: var(--ci-primary-soft);
+  border-radius: 8px;
 }
 .todo-row:first-of-type {
   border-top: none;
@@ -405,7 +499,6 @@ onMounted(load)
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-top: 1px;
   border: 1.5px solid var(--ci-border-strong, #cfd8d2);
   border-radius: 7px;
   background: transparent;
@@ -419,7 +512,47 @@ onMounted(load)
   border-color: var(--ci-primary);
   color: var(--ci-primary);
 }
+.todo-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 56px;
+  padding-top: 1px;
+}
+.todo-day {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ci-text-3);
+  letter-spacing: 0.02em;
+}
+.todo-type {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(2, 132, 199, 0.18);
+  background: rgba(2, 132, 199, 0.08);
+  color: var(--ci-info);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.todo-type[data-t='interview'] {
+  border-color: rgba(217, 119, 6, 0.22);
+  background: rgba(217, 119, 6, 0.08);
+  color: var(--ci-warning);
+}
+.todo-type[data-t='review'] {
+  border-color: rgba(229, 72, 77, 0.22);
+  background: rgba(229, 72, 77, 0.08);
+  color: var(--ci-danger);
+}
 .todo-text {
+  flex: 1;
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--ci-text-2);
@@ -430,6 +563,21 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   padding: 8px 0;
+}
+.kp-row.clickable {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 8px 6px;
+  margin: 0 -6px;
+  transition: background 0.15s ease;
+}
+.kp-row.clickable:hover {
+  background: var(--ci-primary-soft);
+}
+.kp-go {
+  margin-left: 2px;
+  font-size: 12px;
+  color: var(--ci-text-3);
 }
 .kp-name {
   width: 92px;
@@ -465,5 +613,12 @@ onMounted(load)
   .cols {
     grid-template-columns: 1fr;
   }
+}
+
+/* 已结束：沿用 light 标签结构，只把主色换成加深天蓝 */
+.status-ended.el-tag--primary {
+  --el-tag-bg-color: rgba(14, 165, 233, 0.1);
+  --el-tag-border-color: rgba(14, 165, 233, 0.2);
+  --el-tag-text-color: #0ea5e9;
 }
 </style>

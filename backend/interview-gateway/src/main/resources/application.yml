@@ -16,50 +16,44 @@ spring:
       port: ${REDIS_PORT}
       password: ${REDIS_PASSWORD}
   cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR}
     gateway:
       httpclient:
         connect-timeout: 5000
         # 普通接口全局响应超时；SSE 路由在 metadata 中单独放宽
         response-timeout: 60s
-      # 路由表（docs/03-接口契约.md §7）；顺序即优先级，SSE 必须在通用面试路由之前
+      # 路由表；顺序即优先级：SSE 放宽超时 → judge 独立服务 → 业务单体兜底
       routes:
         - id: interview-sse
-          uri: lb://interview-interview
+          uri: ${app.service.url}
           predicates:
             - Path=/api/interviews/*/stream
           # SSE 流式：Netty 不缓冲响应体，仅放宽超时至 30min
           metadata:
             response-timeout: 1800000
             connect-timeout: 5000
-        - id: user-service
-          uri: lb://interview-user
-          predicates:
-            - Path=/api/auth/**,/api/user/**,/api/keys/**,/api/resumes/**
-        - id: question-service
-          uri: lb://interview-question
-          predicates:
-            - Path=/api/questions/**,/api/quiz/**,/api/wrong-book/**,/api/kp/**
-        - id: interview-service
-          uri: lb://interview-interview
-          predicates:
-            - Path=/api/interviews/**
         - id: judge-service
-          uri: lb://interview-judge
+          uri: ${judge.service.url}
           predicates:
             - Path=/api/judge/**
-        - id: plan-service
-          uri: lb://interview-plan
+        - id: app-service
+          uri: ${app.service.url}
           predicates:
-            - Path=/api/profile/**,/api/plans/**,/api/dashboard/**
+            - Path=/api/**
 
 jwt:
   # 生产环境必须 ≥32 字节随机串（与 user 服务一致）
   secret: ${JWT_SECRET}
   access-ttl: 2h
   refresh-ttl: 7d
+
+# 静态服务地址：容器内使用 Docker Compose 服务名，本机开发默认直连回环地址。
+app:
+  service:
+    url: ${APP_SERVICE_URL:http://127.0.0.1:8081}
+
+judge:
+  service:
+    url: ${JUDGE_SERVICE_URL:http://127.0.0.1:8082}
 
 gateway:
   rate-limit:

@@ -14,6 +14,15 @@ public class KafkaTopicConfig {
     public static final String TOPIC_QUIZ_EVALUATE = "ai.quiz.evaluate";
     public static final String TOPIC_QUIZ_RESULT = "ai.quiz.result";
     public static final String TOPIC_BEHAVIOR_EVENT = "plan.behavior.event";
+    public static final String TOPIC_JUDGE_RESULT = "judge.result";
+    public static final String TOPIC_RESUME_PARSE = "ai.resume.parse";
+    public static final String TOPIC_REPORT_GENERATE = "ai.report.generate";
+    public static final String TOPIC_QUIZ_RESULT_DLQ = TOPIC_QUIZ_RESULT + ".dlq";
+    public static final String TOPIC_BEHAVIOR_EVENT_DLQ = TOPIC_BEHAVIOR_EVENT + ".dlq";
+    public static final String TOPIC_JUDGE_RESULT_DLQ = TOPIC_JUDGE_RESULT + ".dlq";
+    public static final String TOPIC_QUIZ_EVALUATE_DLQ = TOPIC_QUIZ_EVALUATE + ".dlq";
+    public static final String TOPIC_RESUME_PARSE_DLQ = TOPIC_RESUME_PARSE + ".dlq";
+    public static final String TOPIC_REPORT_GENERATE_DLQ = TOPIC_REPORT_GENERATE + ".dlq";
 
     @Bean
     public NewTopic quizEvaluateTopic() {
@@ -28,5 +37,50 @@ public class KafkaTopicConfig {
     @Bean
     public NewTopic behaviorEventTopic() {
         return TopicBuilder.name(TOPIC_BEHAVIOR_EVENT).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic quizResultDlqTopic() {
+        return TopicBuilder.name(TOPIC_QUIZ_RESULT_DLQ).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic behaviorEventDlqTopic() {
+        return TopicBuilder.name(TOPIC_BEHAVIOR_EVENT_DLQ).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic judgeResultTopic() {
+        return TopicBuilder.name(TOPIC_JUDGE_RESULT).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic judgeResultDlqTopic() {
+        return TopicBuilder.name(TOPIC_JUDGE_RESULT_DLQ).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic resumeParseTopic() {
+        return TopicBuilder.name(TOPIC_RESUME_PARSE).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic reportGenerateTopic() {
+        return TopicBuilder.name(TOPIC_REPORT_GENERATE).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic quizEvaluateDlqTopic() {
+        return TopicBuilder.name(TOPIC_QUIZ_EVALUATE_DLQ).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic resumeParseDlqTopic() {
+        return TopicBuilder.name(TOPIC_RESUME_PARSE_DLQ).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic reportGenerateDlqTopic() {
+        return TopicBuilder.name(TOPIC_REPORT_GENERATE_DLQ).partitions(3).replicas(1).build();
     }
 }

@@ -8,7 +8,9 @@ import com.csinterview.plan.mapper.BehaviorEventMapper;
 import com.csinterview.question.mapper.MasterySnapshotMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -48,8 +50,18 @@ public class MasteryService {
     private final MasterySnapshotMapper masterySnapshotMapper;
 
     /** 单条行为事件处理：落明细 + （kpId 非空时）更新掌握度快照 */
+    @Transactional
     public void apply(BehaviorEventMessage msg) {
-        insertEvent(msg);
+        try {
+            if (!insertEvent(msg)) {
+                log.info("duplicate behavior event ignored, eventKey={}", msg.getEventKey());
+                return;
+            }
+        } catch (DuplicateKeyException e) {
+            // 唯一键兜住并发重复消费；另一事务已完成明细与掌握度更新。
+            log.info("duplicate behavior event rejected by unique key, eventKey={}", msg.getEventKey());
+            return;
+        }
         if (msg.getKpId() == null) {
             return;
         }
@@ -58,8 +70,14 @@ public class MasteryService {
                 msg.getCorrect(), msg.getEventType());
     }
 
-    private void insertEvent(BehaviorEventMessage msg) {
+    private boolean insertEvent(BehaviorEventMessage msg) {
+        if (msg.getEventKey() != null
+                && behaviorEventMapper.selectCount(new LambdaQueryWrapper<BehaviorEvent>()
+                        .eq(BehaviorEvent::getEventKey, msg.getEventKey())) > 0) {
+            return false;
+        }
         BehaviorEvent event = new BehaviorEvent();
+        event.setEventKey(msg.getEventKey());
         event.setUserId(msg.getUserId());
         event.setEventType(msg.getEventType());
         event.setKpId(msg.getKpId());
@@ -70,6 +88,7 @@ public class MasteryService {
         event.setCorrect(msg.getCorrect());
         event.setCreatedAt(LocalDateTime.now());
         behaviorEventMapper.insert(event);
+        return true;
     }
 
     private void upsertMastery(Long userId, Long kpId, double score01,

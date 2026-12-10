@@ -1,4 +1,4 @@
-"""请求级上下文（M6）：BYOK 四要素与 LLM 工厂注入
+"""请求级上下文：BYOK 四要素与 LLM 工厂注入
 
 安全设计：BYOK Key 只经 contextvar 存在于单次请求处理期间，绝不写入
 InterviewState —— state 会随 checkpoint 持久化到 Redis，明文 Key 不能落盘。
@@ -13,7 +13,7 @@ from app.llm import get_chat_model
 
 logger = logging.getLogger("ai-service.interview.context")
 
-# 双 Agent 隔离标记（04 文档 §5）：提问官 token 流外发，评分官静默
+# 双 Agent 隔离标记：提问官 token 流外发，评分官静默
 TAG_INTERVIEWER = "interviewer"
 TAG_CRITIQUE = "critique"
 

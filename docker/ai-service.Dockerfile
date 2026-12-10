@@ -1,5 +1,5 @@
 # =====================================================================
-# ai-service 镜像（M10）：FastAPI + LangGraph（构建上下文为 ai-service/ 目录）
+# ai-service 镜像：FastAPI + LangGraph（构建上下文为 ai-service/ 目录）
 # =====================================================================
 FROM python:3.11-slim
 WORKDIR /app

@@ -5,10 +5,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * judge.result Kafka 消息（03 文档 §6，M8）。
+ * judge.result Kafka 消息。
  *
  * <p>judge 服务判题完成后分发；interview 消费（sessionId 非空时回填
- * 面试流 → ai-service /code-result），question 消费（刷题记录，M10）。
+ * 面试流 → ai-service /code-result），question 消费（刷题记录）。
  * 判题结果字段与 JudgeResultVO 同构。</p>
  */
 @Data

@@ -1,4 +1,4 @@
-"""HTTP/SSE 通用助手（M5/M6 共享）
+"""HTTP/SSE 通用助手
 
 从 main.py 抽取的共享模块：ai-service 的接口层（main.py 与 interview/api.py）
 共同使用同一套统一响应体、SSE 帧格式与内网鉴权——interview.api 从本模块导入，

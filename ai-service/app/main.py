@@ -1,13 +1,15 @@
 """CS Interview ai-service（Python 侧）
 
-M2 最小骨架：X-Internal-Token 内网鉴权 + /ai/keys/test Key 连通性测试。
-M4 扩展：八股简答评分（Kafka 消费 ai.quiz.evaluate → P6 评分 → 回发 ai.quiz.result），
-        另保留 HTTP 同步通道 POST /ai/quiz/evaluate 便于调试。
-M5 扩展：BYOK 适配层（llm.py，LangChain ChatOpenAI + LRU 缓存）、通用 SSE 流式通道
-        POST /ai/chat/stream（X-AI-* 四要素 Header）、Kafka 消费者框架（handler 注册表）、
-        token 用量回传（user 服务 POST /internal/keys/usage-record）。
-M6 扩展：LangGraph 双 Agent 面试官（app/interview/，Redis Checkpointer 断点恢复），
-        面试编排接口 /ai/interview/*（03 文档 6.1 契约，SSE 事件协议同 4.2）。
+能力总览：
+- 内网鉴权：X-Internal-Token 校验
+- Key 连通性测试：/ai/keys/test
+- 八股简答评分：Kafka 消费 ai.quiz.evaluate → P6 评分 → 回发 ai.quiz.result，
+  另有 HTTP 同步通道 POST /ai/quiz/evaluate 便于调试
+- BYOK 适配层（llm.py，LangChain ChatOpenAI + LRU 缓存）、通用 SSE 流式通道
+  POST /ai/chat/stream（X-AI-* 四要素 Header）、Kafka 消费者框架（handler 注册表）、
+  token 用量回传（user 服务 POST /internal/keys/usage-record）
+- LangGraph 双 Agent 面试官（app/interview/，Redis Checkpointer 断点恢复），
+  面试编排接口 /ai/interview/*（SSE 事件协议）
 """
 import asyncio
 import contextlib
@@ -23,9 +25,9 @@ from app.common import ok, require_internal_token, sse_event, to_lc_messages  # 
 from app.internal import KeyResolveError, report_usage, resolve_key
 from app.llm import get_chat_model, usage_of
 from app.quiz_evaluate import EvaluateError, evaluate
-from app import report_generate  # noqa: F401 - M7 m7-4：注册 ai.report.generate 消费者
-from app import plan_generate  # noqa: F401 - M9：P8 周计划生成路由
-from app import resume_parse  # noqa: F401 - M11：注册 ai.resume.parse 消费者
+from app import report_generate  # noqa: F401 - 导入即注册 ai.report.generate 消费者
+from app import plan_generate  # noqa: F401 - 导入即挂载 P8 周计划生成路由
+from app import resume_parse  # noqa: F401 - 导入即注册 ai.resume.parse 消费者
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger("ai-service")
@@ -61,7 +63,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatStreamRequest(BaseModel):
-    """通用流式补全（M5 基建；M7 面试 SSE 编排在其上叠加 stage/interrupt 等业务事件）"""
+    """通用流式补全（面试 SSE 编排在其上叠加 stage/interrupt 等业务事件）"""
 
     messages: list[ChatMessage]
     temperature: float = 0.7
@@ -79,7 +81,7 @@ async def startup() -> None:
             asyncio.create_task(kafka_io.consume_loop()),
         ]
         logger.info("kafka background tasks scheduled, topics=%s", kafka_io.topics())
-    # M6：面试图 + Redis Checkpointer（失败不阻塞启动，M5 接口照常可用）
+    # 面试图 + Redis Checkpointer（失败不阻塞启动，其余接口照常可用）
     from app.interview import graph as interview_graph  # noqa: E402 - 延迟导入避免环
 
     if await interview_graph.init_graph():
@@ -160,7 +162,7 @@ async def chat_stream(
     x_ai_base_url: str = Header(""),
     x_ai_key_id: int | None = Header(None),
 ):
-    """通用 SSE 流式补全（M5）：Java 侧传 BYOK 四要素 Header，token 流式外发（4.2 事件子集）。
+    """通用 SSE 流式补全：Java 侧传 BYOK 四要素 Header，token 流式外发（4.2 事件子集）。
 
     事件：token（增量文本）/ message_done（含 token 用量）/ error；完成后异步回传用量。
     """
@@ -215,7 +217,7 @@ async def quiz_evaluate_http(req: QuizEvaluateRequest):
         return ok({"error": str(e), "score": None})
 
 
-# M6：面试编排路由。放在文件末尾引入——interview.api 反向复用上面的
+# 面试编排路由。放在文件末尾引入——interview.api 反向复用上面的
 # ok()/sse_event()/require_internal_token（此时均已定义，无循环导入问题）
 from app.interview import api as interview_api  # noqa: E402
 

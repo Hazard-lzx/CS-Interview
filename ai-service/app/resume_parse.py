@@ -1,12 +1,12 @@
-"""P10 简历结构化解析（M11）—— docs/05-Prompt体系设计.md §10
+"""P10 简历结构化解析
 
 Kafka 消费 ai.resume.parse（user 服务上传简历后生产，载荷含 Java 侧已提取的纯文本）：
 1. resolve_key(userId, AI_RESUME) 拿 BYOK → P10 模板 + 结构化输出（temp 0.2）
 2. 解析容忍 ```json 围栏与前后杂文；skills/projects/education 字段收敛
 3. HTTP 回调 user POST /internal/resumes/parse-result 落库（status=1/2）
 
-失败语义（同 report_generate）：try-catch 全包不无限重试，毒丸跳过；
-回调失败仅告警——简历停留「待解析」，用户重新上传可触发（MD5 去重会重发解析）。
+失败语义：LLM/业务失败回传 status=2；回调或内部服务瞬时失败抛回
+kafka_io 重试，耗尽后进入 DLQ，不会记录日志后提交 offset。
 """
 import json
 import logging
@@ -16,7 +16,13 @@ from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app import kafka_io, settings
-from app.internal import KeyResolveError, post_resume_parse_result, report_usage, resolve_key
+from app.internal import (
+    KeyResolveError,
+    TransientInternalError,
+    post_resume_parse_result,
+    report_usage,
+    resolve_key,
+)
 from app.llm import get_chat_model, usage_of
 
 logger = logging.getLogger("ai-service.resume_parse")
@@ -128,14 +134,12 @@ async def parse_resume_llm(user_id: int, resume_text: str) -> dict:
 # ---------------- Kafka handler ----------------
 
 async def handle_resume_parse(req: dict) -> None:
-    """消费 ai.resume.parse：解析 → 回调落库；全链路 try-catch 兜底不死循环"""
+    """消费 ai.resume.parse：解析 → 回调落库；失败由 Kafka 重试/DLQ 兜底"""
     resume_id = req.get("resumeId")
     user_id = req.get("userId")
     text = req.get("text") or ""
     if resume_id is None or user_id is None or not text.strip():
-        logger.error("ai.resume.parse missing resumeId/userId/text, skip: %s",
-                     {k: v for k, v in req.items() if k != "text"})
-        return
+        raise ValueError("ai.resume.parse missing resumeId/userId/text")
 
     try:
         content = await parse_resume_llm(user_id, text)
@@ -145,14 +149,14 @@ async def handle_resume_parse(req: dict) -> None:
         }
         logger.info("resume parsed, resumeId=%s skills=%s projects=%s",
                     resume_id, len(content["skills"]), len(content["projects"]))
+    except TransientInternalError:
+        raise
     except (KeyResolveError, ResumeParseError) as e:
         logger.warning("resume parse failed, resumeId=%s error=%s", resume_id, e)
         payload = {"resumeId": resume_id, "userId": user_id, "status": 2, "error": str(e)[:200]}
 
-    try:
-        await post_resume_parse_result(payload)
-    except Exception:  # noqa: BLE001 - 回调失败仅告警，简历停留「待解析」
-        logger.exception("resume parse callback failed, resumeId=%s (简历停留待解析)", resume_id)
+    # 回调失败抛回框架重试/DLQ；不能记录日志后照常提交 offset。
+    await post_resume_parse_result(payload)
 
 
 kafka_io.register(settings.TOPIC_RESUME_PARSE, handle_resume_parse)

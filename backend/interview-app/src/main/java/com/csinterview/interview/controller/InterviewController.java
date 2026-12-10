@@ -88,10 +88,11 @@ public class InterviewController {
      * （不在本 HTTP 响应里）。响应仅表示消息已接收。
      */
     @PostMapping("/{id}/messages")
-    public R<Void> sendMessage(@PathVariable("id") Long id,
-                                @Valid @RequestBody MessageSendDTO dto) {
-        streamService.sendMessage(currentUser.userId(), id, dto.getContent());
-        return R.ok();
+    public R<Long> sendMessage(@PathVariable("id") Long id,
+                               @Valid @RequestBody MessageSendDTO dto) {
+        long messageId = streamService.sendMessage(
+                currentUser.userId(), id, dto.getRequestId(), dto.getContent());
+        return R.ok(messageId);
     }
 
     /** 主动结束（进入收尾 + final 事件 + 报告占位生成） */

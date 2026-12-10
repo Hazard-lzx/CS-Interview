@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - 同一 session 重复连 stream 先关旧 emitter（防重复推送）
  * - 客户端断开（onCompletion/onError/onTimeout）自动移除
  * - 15s 心跳 ping（与 ai-service 内部 ping 独立，保活前端连接）
- * - 单实例部署设计；多实例需 Redis pub/sub（预留方案）
+ * - 架构上仅支持单实例；禁止对 interview-app 水平扩容
  */
 @Slf4j
 @Component

@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * 全局错误码（docs/03-接口契约.md §0.1）
+ * 全局错误码
  */
 @Getter
 @AllArgsConstructor

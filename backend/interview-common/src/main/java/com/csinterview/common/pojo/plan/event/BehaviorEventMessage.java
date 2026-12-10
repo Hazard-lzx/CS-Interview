@@ -3,13 +3,16 @@ package com.csinterview.common.pojo.plan.event;
 import lombok.Data;
 
 /**
- * Topic plan.behavior.event 载荷（question/interview → plan，M9）：
+ * Topic plan.behavior.event 载荷（question/interview → plan）：
  * 学习行为事件；judge 侧行为事件由 plan 服务消费 judge.result 自行生成。
  *
  * <p>按 userId 做 Kafka 消息 Key 保证同用户有序；一题挂多个知识点时每个知识点发一条。</p>
  */
 @Data
 public class BehaviorEventMessage {
+
+    /** 生产端生成的幂等键（如 quiz:recordId:kpId / judge:taskId:kpId） */
+    private String eventKey;
 
     /** QUIZ / INTERVIEW / JUDGE */
     private String eventType;

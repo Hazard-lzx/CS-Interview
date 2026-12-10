@@ -5,8 +5,8 @@ import lombok.Data;
 import java.util.Map;
 
 /**
- * 判题结果（03 文档 §3：GET /api/judge/submissions/{submissionNo} 响应；
- * judge.result Kafka 消息同构，M8）。
+ * 判题结果（GET /api/judge/submissions/{submissionNo} 响应；
+ * judge.result Kafka 消息同构）。
  *
  * <p>failedCase：隐藏用例不下发输入/期望/实际，仅返回第 N 个用例失败
  * （map 内键：input/expected/actual/isSample/caseIndex，隐藏用例仅

@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * 判题提交/查询（03 文档 §3：POST /api/judge/submissions 等）。
+ * 判题提交/查询（POST /api/judge/submissions 等）。
  *
  * <p>提交即落库（status=0）+ 发 judge.task.submit，立即返回 submissionNo；
  * 结果异步经 judge.result 分发 + 前端轮询 GET /{submissionNo}。</p>
@@ -58,7 +58,11 @@ public class JudgeSubmitService {
             }
         } catch (FeignException e) {
             log.error("提交校验拉取题目失败 questionId={}: {}", dto.getQuestionId(), e.getMessage());
-            throw new BizException(ErrorCode.NOT_FOUND, "算法题不存在");
+            // 上游已返回真实 HTTP status：404=题目不存在，其余（超时/5xx）=题库暂不可用
+            if (e.status() == 404) {
+                throw new BizException(ErrorCode.NOT_FOUND, "算法题不存在");
+            }
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "题库服务暂时不可用，请稍后重试");
         }
 
         JudgeTask task = new JudgeTask();
@@ -146,7 +150,7 @@ public class JudgeSubmitService {
         return vo;
     }
 
-    /** 对外编号：yyyyMMddHHmmss + 6 位随机 hex（03 文档示例 20261021_ab12cd） */
+    /** 对外编号：yyyyMMddHHmmss + 6 位随机 hex（示例 20261021_ab12cd） */
     private String newSubmissionNo() {
         String random = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         return NO_FMT.format(LocalDateTime.now()) + "_" + random;

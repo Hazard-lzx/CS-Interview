@@ -31,10 +31,20 @@ import java.time.Instant;
 @Service
 public class AuthService {
 
-    /** 登录失败锁定阈值与计数有效期 */
+    /**
+     * 登录失败锁定（双维度，防"锁号器"单维度攻击）：
+     * - username 维度：失败达阈值锁定；TTL 指数退避（30s 起，每多失败一次翻倍，封顶 15min），
+     *   爆破节奏被迫持续拉长。key 只含用户名，不泄露账号存在性。
+     * - IP 维度：10 分钟窗口内 20 次失败锁 10 分钟（阈值放宽适配 NAT 出口多人共享）。
+     *   成功登录只清 username 维度——IP 维度清零可被攻击者用自己账号的合法登录"清洗"计数。
+     */
     private static final int LOGIN_MAX_FAILURES = 5;
-    private static final Duration LOGIN_FAILURE_TTL = Duration.ofMinutes(15);
-    private static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
+    private static final long LOGIN_BACKOFF_BASE_SECONDS = 30;
+    private static final Duration LOGIN_LOCK_CAP = Duration.ofMinutes(15);
+    private static final int IP_MAX_FAILURES = 20;
+    private static final Duration IP_FAILURE_WINDOW = Duration.ofMinutes(10);
+    private static final String LOGIN_FAIL_USER_PREFIX = "auth:login:fail:u:";
+    private static final String LOGIN_FAIL_IP_PREFIX = "auth:login:fail:ip:";
 
     /**
      * 不存在用户时用于等成本校验的哑哈希：与真实用户一样跑一次 BCrypt，
@@ -82,25 +92,26 @@ public class AuthService {
     /**
      * 登录，签发双 Token
      */
-    public TokenVO login(LoginDTO dto) {
-        // 失败锁定检查放在最前：按提交的用户名计数，与用户是否存在无关，不泄露账号信息
-        requireNotLocked(dto.getUsername());
+    public TokenVO login(LoginDTO dto, String clientIp) {
+        String ip = StringUtils.hasText(clientIp) ? clientIp : "unknown";
+        // 失败锁定检查放在最前：username / IP 双维度任一超限即拒绝
+        requireNotLocked(dto.getUsername(), ip);
 
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, dto.getUsername()));
         if (user == null) {
             // 不存在用户也跑一次等成本 BCrypt，消除时序差异（防用户枚举）
             passwordEncoder.matches(dto.getPassword(), DUMMY_PASSWORD_HASH);
-            recordLoginFailure(dto.getUsername());
+            recordLoginFailure(dto.getUsername(), ip);
             // 统一口径，不暴露用户是否存在
             throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), "用户名或密码错误");
         }
         if (!passwordEncoder.matches(dto.getPassword(), user.getPasswordHash())) {
-            recordLoginFailure(dto.getUsername());
+            recordLoginFailure(dto.getUsername(), ip);
             throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), "用户名或密码错误");
         }
-        // 登录成功清零失败计数
-        redisTemplate.delete(loginFailKey(dto.getUsername()));
+        // 登录成功只清 username 维度（IP 维度保留，防"合法登录清洗计数"，靠窗口自然衰减）
+        redisTemplate.delete(userFailKey(dto.getUsername()));
         requireActive(user);
         return issueTokens(user);
     }
@@ -193,26 +204,55 @@ public class AuthService {
         return Boolean.TRUE.equals(firstUse);
     }
 
-    /* ---------- 登录失败锁定 ---------- */
+    /* ---------- 登录失败锁定（username + IP 双维度） ---------- */
 
-    private void requireNotLocked(String username) {
-        String count = redisTemplate.opsForValue().get(loginFailKey(username));
-        if (count != null && Long.parseLong(count) >= LOGIN_MAX_FAILURES) {
+    private void requireNotLocked(String username, String ip) {
+        String userCount = redisTemplate.opsForValue().get(userFailKey(username));
+        if (userCount != null && Long.parseLong(userCount) >= LOGIN_MAX_FAILURES) {
             throw new BizException(ErrorCode.RATE_LIMITED.getCode(),
-                    "登录失败次数过多，请 15 分钟后再试");
+                    "登录失败次数过多，请 " + remainingMinutes(userFailKey(username)) + "后再试");
+        }
+        String ipCount = redisTemplate.opsForValue().get(ipFailKey(ip));
+        if (ipCount != null && Long.parseLong(ipCount) >= IP_MAX_FAILURES) {
+            throw new BizException(ErrorCode.RATE_LIMITED.getCode(),
+                    "当前网络登录尝试过于频繁，请 " + remainingMinutes(ipFailKey(ip)) + "后再试");
         }
     }
 
-    private void recordLoginFailure(String username) {
-        String key = loginFailKey(username);
-        Long count = redisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(key, LOGIN_FAILURE_TTL);
+    private void recordLoginFailure(String username, String ip) {
+        // username 维度：指数退避——失败越多窗口越长（30s→60s→120s→240s→480s→封顶 15min）
+        Long fails = redisTemplate.opsForValue().increment(userFailKey(username));
+        if (fails != null) {
+            long ttl = Math.min(LOGIN_BACKOFF_BASE_SECONDS << Math.min(fails - 1, 5),
+                    LOGIN_LOCK_CAP.getSeconds());
+            redisTemplate.expire(userFailKey(username), Duration.ofSeconds(ttl));
+        }
+        // IP 维度：固定 10 分钟窗口计数（成功登录不清洗）
+        Long ipFails = redisTemplate.opsForValue().increment(ipFailKey(ip));
+        if (ipFails != null && ipFails == 1L) {
+            redisTemplate.expire(ipFailKey(ip), IP_FAILURE_WINDOW);
         }
     }
 
-    private String loginFailKey(String username) {
-        return LOGIN_FAIL_PREFIX + username;
+    /** 锁定 key 剩余有效期的人读文案（"8 分钟"/"54 秒"）；读取失败回退 15 分钟 */
+    private String remainingMinutes(String key) {
+        try {
+            Long ttl = redisTemplate.getExpire(key);
+            if (ttl != null && ttl > 0) {
+                return ttl >= 60 ? (ttl / 60) + " 分钟" : ttl + " 秒";
+            }
+        } catch (Exception ignored) {
+            // Redis 异常时给保守提示
+        }
+        return "15 分钟";
+    }
+
+    private String userFailKey(String username) {
+        return LOGIN_FAIL_USER_PREFIX + username;
+    }
+
+    private String ipFailKey(String ip) {
+        return LOGIN_FAIL_IP_PREFIX + ip;
     }
 
     private String blacklistKey(String token) {

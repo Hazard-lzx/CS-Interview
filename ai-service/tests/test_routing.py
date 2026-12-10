@@ -1,4 +1,4 @@
-"""路由规则表驱动测试（M6，04 文档 §8）
+"""路由规则表驱动测试
 
 覆盖：score × followup_depth × followup_max × 队列余量 × coding 状态的边界组合。
 被测对象均为纯函数（无 LLM、无 IO）。

@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 面试报告（M7）。JSON 字段（dimension_scores/strengths/weaknesses/suggestions/
+ * 面试报告。JSON 字段（dimension_scores/strengths/weaknesses/suggestions/
  * question_reviews）均以字符串存取，序列化由调用方处理。
  */
 @Data

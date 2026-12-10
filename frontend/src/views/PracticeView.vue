@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { judgeApi, questionApi, quizApi } from '@/api'
+import { isAuthRedirecting } from '@/api/http'
 import type {
   JudgeResultVO,
   ObjectiveSubmitVO,
   QuestionDetailVO,
   QuizEvaluationVO,
 } from '@/types'
-import monaco from '@/monaco'
+import { loadMonaco } from '@/utils/monacoLoader'
+import { loadCodeDrafts, persistCodeDrafts } from '@/utils/codeDraft'
+import { checkAiReady, ensureAiReady } from '@/utils/aiReady'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
-const questionId = Number(props.id)
+const route = useRoute()
+const questionId = computed(() => Number(props.id))
 
 const DIFF_LABEL: Record<number, string> = { 1: '简单', 2: '中等', 3: '困难' }
 const TYPE_LABEL: Record<number, string> = { 1: '选择题', 2: '简答题', 3: '算法题' }
@@ -32,6 +36,68 @@ const answer = ref('')
 const evaluating = ref(false)
 const evaluation = ref<QuizEvaluationVO | null>(null)
 let evalTimer: ReturnType<typeof setTimeout> | null = null
+/** 最近一次成功提交的简答内容，避免提交后离开仍提示未提交 */
+const essaySubmittedAnswer = ref('')
+/** 简答草稿自动保存防抖 */
+let essayDraftTimer: ReturnType<typeof setTimeout> | null = null
+
+const ESSAY_DRAFT_PREFIX = 'cs_essay_draft:'
+
+function loadEssayDraft(id: number): string {
+  try {
+    return localStorage.getItem(ESSAY_DRAFT_PREFIX + id) || ''
+  } catch {
+    return ''
+  }
+}
+
+function persistEssayDraft(id: number, text: string) {
+  try {
+    const key = ESSAY_DRAFT_PREFIX + id
+    if (text.trim()) localStorage.setItem(key, text)
+    else localStorage.removeItem(key)
+  } catch {
+    /* 存储不可用时忽略，不影响作答 */
+  }
+}
+
+function clearEssayDraft(id: number) {
+  try {
+    localStorage.removeItem(ESSAY_DRAFT_PREFIX + id)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 简答草稿落盘：未提交内容写本地，已提交/空白则清掉残留 */
+function flushEssayDraft() {
+  if (essayDraftTimer) {
+    clearTimeout(essayDraftTimer)
+    essayDraftTimer = null
+  }
+  if (!isEssay.value) return
+  const id = questionId.value
+  if (!answer.value.trim() || answer.value === essaySubmittedAnswer.value) {
+    clearEssayDraft(id)
+  } else {
+    persistEssayDraft(id, answer.value)
+  }
+}
+
+function onEssayInput() {
+  if (essayDraftTimer) clearTimeout(essayDraftTimer)
+  essayDraftTimer = setTimeout(() => {
+    essayDraftTimer = null
+    flushEssayDraft()
+  }, 400)
+}
+
+/** 简答有未提交内容（草稿会保留，但仍提示避免误以为已提交） */
+const hasDirtyAnswer = computed(
+  () => isEssay.value && answer.value.trim() !== '' && answer.value !== essaySubmittedAnswer.value,
+)
+/** 进入简答题时预检 AI Key，提前提示而不是提交后才拦 */
+const aiReady = ref<boolean | null>(null)
 
 /* ---------------- 算法题 ---------------- */
 const LANGS = [
@@ -42,68 +108,186 @@ const LANGS = [
 const MONACO_LANG: Record<string, string> = { java: 'java', python3: 'python', javascript: 'javascript' }
 const language = ref('java')
 const code = ref('')
+/** 各语言草稿（内存态，切换语言不丢代码） */
+const drafts = ref<Record<string, string>>({})
+/** 已保存到本地的草稿基线，内容与之一致时不提示未保存 */
+const savedDrafts = ref<Record<string, string>>({})
+/** 各语言最近一次成功提交的代码，用于避免提交后离开仍提示未提交 */
+const submittedDrafts = ref<Record<string, string>>({})
+/** 切换前的语言，用于取消切换时回滚 */
+const prevLanguage = ref('java')
 const editorEl = ref<HTMLDivElement>()
 let editor: import('monaco-editor').editor.IStandaloneCodeEditor | null = null
+/** Monaco 按需加载后的模块引用（选择题不加载） */
+let monacoApi: typeof import('monaco-editor') | null = null
 const judgeSubmitting = ref(false)
 const judgeResult = ref<JudgeResultVO | null>(null)
 let judgeTimer: ReturnType<typeof setTimeout> | null = null
+/** 页面是否已卸载：阻止 in-flight 请求返回后继续排下一轮轮询 */
+let disposed = false
 
 const isChoice = computed(() => q.value?.type === 1)
 const isEssay = computed(() => q.value?.type === 2)
 const isCoding = computed(() => q.value?.type === 3)
 
+/** 知识点名称与 ID 同序，供 chip 深链 */
+const kpEntries = computed(() => {
+  const names = q.value?.kpNames || []
+  const ids = q.value?.kpIds || []
+  return names.map((name, i) => ({ id: ids[i], name }))
+})
+
+function goKp(id: number | undefined, name: string) {
+  const query: Record<string, string> = { tab: 'bank', kpName: name }
+  if (id != null) query.kpId = String(id)
+  else query.keyword = name
+  router.push({ path: '/practice', query })
+}
+
+/** 本地草稿作用域：按题目隔离 */
+function draftScope(id: number): string {
+  return `practice:${id}`
+}
+
+let loadToken = 0
+
+/** 清掉上一题的评分/判题轮询，避免旧计时器把结果写进新题 */
+function clearPollTimers() {
+  if (evalTimer) {
+    clearTimeout(evalTimer)
+    evalTimer = null
+  }
+  if (judgeTimer) {
+    clearTimeout(judgeTimer)
+    judgeTimer = null
+  }
+}
+
 async function load() {
+  const token = ++loadToken
+  const id = questionId.value
+  clearPollTimers()
+  evaluating.value = false
+  judgeSubmitting.value = false
+  submitting.value = false
+  aiReady.value = null
   loading.value = true
+  q.value = null
+  drafts.value = {}
+  savedDrafts.value = {}
+  submittedDrafts.value = {}
+  code.value = ''
   try {
-    q.value = await questionApi.detail(questionId)
+    const detail = await questionApi.detail(id)
+    if (token !== loadToken) return
+    q.value = detail
     startAt.value = Date.now()
     objectiveResult.value = null
     evaluation.value = null
     judgeResult.value = null
     optionKey.value = ''
-    answer.value = ''
-    if (q.value.type === 3) {
-      if (q.value.language && LANGS.some((l) => l.value === q.value!.language)) {
-        language.value = q.value.language
-      }
+    answer.value = detail.type === 2 ? loadEssayDraft(id) : ''
+    essaySubmittedAnswer.value = ''
+    language.value = detail.language && LANGS.some((l) => l.value === detail.language)
+      ? detail.language
+      : 'java'
+    prevLanguage.value = language.value
+    // 恢复该题目本地保存过的草稿
+    const saved = loadCodeDrafts(draftScope(id))
+    drafts.value = { ...saved }
+    savedDrafts.value = { ...saved }
+    if (detail.type === 2) {
+      void checkEssayAiReady(id, token)
+    }
+    if (detail.type === 3) {
+      // 只有算法题才加载 Monaco（约 3MB+），选择题/简答题零成本
+      const monaco = await loadMonaco()
+      if (token !== loadToken) return
+      monacoApi = monaco
       await nextTick()
-      if (editorEl.value && !editor) {
-        editor = monaco.editor.create(editorEl.value, {
-          value: starterFor(language.value),
-          language: MONACO_LANG[language.value] || 'java',
-          minimap: { enabled: false },
-          automaticLayout: true,
-          fontSize: 13,
-          scrollBeyondLastLine: false,
-          theme: 'vs',
-        })
-        editor.onDidChangeModelContent(() => {
-          code.value = editor!.getValue()
-        })
-      }
+      if (token !== loadToken || !editorEl.value) return
+      editor?.dispose()
+      const initial = drafts.value[language.value] !== undefined
+        ? drafts.value[language.value]
+        : starterFor(language.value)
+      editor = monaco.editor.create(editorEl.value, {
+        value: initial,
+        language: MONACO_LANG[language.value] || 'java',
+        minimap: { enabled: false },
+        automaticLayout: true,
+        fontSize: 13,
+        scrollBeyondLastLine: false,
+        theme: 'vs',
+      })
+      editor.onDidChangeModelContent(() => {
+        code.value = editor!.getValue()
+      })
+      code.value = initial
     }
   } catch {
     /* 拦截器已提示 */
   } finally {
-    loading.value = false
+    if (token === loadToken) loading.value = false
   }
 }
 
-/* 下一题：随机抽同类型一题跳转 */
+/** 简答题提前检查 AI Key；切题后旧结果直接丢弃 */
+async function checkEssayAiReady(id: number, token: number) {
+  const ready = await checkAiReady()
+  if (disposed || token !== loadToken || questionId.value !== id) return
+  aiReady.value = ready
+}
+
+function goBackBank() {
+  const back = window.history.state?.back
+  // 从题库（含筛选/页码 query）进来的，走历史返回以保留条件
+  if (typeof back === 'string' && (back === '/practice' || back.startsWith('/practice?'))) {
+    router.back()
+  } else {
+    router.push('/practice')
+  }
+}
+
+function queryNum(key: string): number | undefined {
+  const v = route.query[key]
+  if (typeof v !== 'string' || v === '') return undefined
+  const n = Number(v)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/* 下一题：沿用当前岗位/难度/知识点筛选，排除当前题，并启用弱项优先 */
+const nextLoading = ref(false)
+
 async function nextQuestion() {
+  if (nextLoading.value) return
+  const current = q.value
+  if (!current) return
+  nextLoading.value = true
   try {
-    const resp = await fetch(`/api/questions/random?type=${q.value!.type}&count=1`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('cs_token') || ''}` },
+    const positionType =
+      (typeof route.query.positionType === 'string' && route.query.positionType) ||
+      current.positionType ||
+      undefined
+    const list = await questionApi.random({
+      type: current.type,
+      count: 1,
+      positionType,
+      difficulty: queryNum('difficulty'),
+      kpId: queryNum('kpId'),
+      excludeIds: String(current.id),
+      // 刷题“随机下一题”要覆盖整个筛选池，不能被弱项优先锁到仅有的几道题
+      weakRatio: 0,
     })
-    const body = await resp.json()
-    const first = body?.data?.[0]
+    const first = list?.[0]
     if (first?.questionId) {
-      router.replace(`/practice/${first.questionId}`)
+      router.replace({ path: `/practice/${first.questionId}`, query: route.query })
       return
     }
-    ElMessage.warning('暂时没有更多同类型题目')
+    ElMessage.warning('暂时没有更多同类题目')
   } catch {
-    /* 忽略，留在当前题 */
+    /* 拦截器已提示 */
+  } finally {
+    nextLoading.value = false
   }
 }
 
@@ -113,17 +297,20 @@ async function submitObjective() {
     ElMessage.warning('请先选择一个选项')
     return
   }
+  const qid = questionId.value
   submitting.value = true
   try {
-    objectiveResult.value = await quizApi.submitObjective({
-      questionId,
+    const vo = await quizApi.submitObjective({
+      questionId: qid,
       optionKey: optionKey.value,
       durationMs: Date.now() - startAt.value,
     })
+    if (questionId.value !== qid) return
+    objectiveResult.value = vo
   } catch {
     /* 拦截器已提示 */
   } finally {
-    submitting.value = false
+    if (questionId.value === qid) submitting.value = false
   }
 }
 
@@ -133,38 +320,52 @@ async function submitEssay() {
     ElMessage.warning('请先作答')
     return
   }
+  if (!(await ensureAiReady('提交 AI 简答评分'))) return
+  const qid = questionId.value
+  const submittedText = answer.value
   evaluating.value = true
   evaluation.value = null
   try {
     const vo = await quizApi.submitEssay({
-      questionId,
-      answer: answer.value,
+      questionId: qid,
+      answer: submittedText,
       durationMs: Date.now() - startAt.value,
     })
-    pollEvaluation(vo.evaluationId, 0)
+    // 提交成功即已落库：清本地草稿，并记录基线避免离开时误提示
+    clearEssayDraft(qid)
+    if (essayDraftTimer) {
+      clearTimeout(essayDraftTimer)
+      essayDraftTimer = null
+    }
+    if (questionId.value !== qid) return
+    essaySubmittedAnswer.value = submittedText
+    pollEvaluation(vo.evaluationId, 0, qid)
   } catch {
-    evaluating.value = false
+    if (questionId.value === qid) evaluating.value = false
   }
 }
 
-function pollEvaluation(evalId: number, round: number) {
+function pollEvaluation(evalId: number, round: number, qid: number) {
+  if (disposed || questionId.value !== qid) return
   if (round > 90) {
     evaluating.value = false
     ElMessage.error('评分超时，请稍后在刷题记录中查看')
     return
   }
   evalTimer = setTimeout(async () => {
+    if (disposed || questionId.value !== qid) return
     try {
       const vo = await quizApi.evaluation(evalId)
+      if (disposed || questionId.value !== qid) return
       if (vo.status === 'DONE' || vo.status === 'FAILED') {
         evaluation.value = vo
         evaluating.value = false
         if (vo.status === 'FAILED') ElMessage.error(vo.error || 'AI 评分失败')
         return
       }
-      pollEvaluation(evalId, round + 1)
+      pollEvaluation(evalId, round + 1, qid)
     } catch {
-      evaluating.value = false
+      if (!disposed && questionId.value === qid) evaluating.value = false
     }
   }, 2000)
 }
@@ -175,45 +376,152 @@ function submitCode() {
     ElMessage.warning('请先编写代码')
     return
   }
+  const qid = questionId.value
   judgeSubmitting.value = true
   judgeResult.value = null
+  const submitted = code.value
+  const submittedLang = language.value
   judgeApi
-    .submit({ questionId, language: language.value, code: code.value })
-    .then((vo) => pollJudge(vo.submissionNo, 0))
-    .catch(() => (judgeSubmitting.value = false))
+    .submit({ questionId: qid, language: submittedLang, code: submitted })
+    .then((vo) => {
+      if (questionId.value !== qid) return
+      submittedDrafts.value[submittedLang] = submitted
+      pollJudge(vo.submissionNo, 0, qid)
+    })
+    .catch(() => {
+      if (questionId.value === qid) judgeSubmitting.value = false
+    })
 }
 
-function pollJudge(submissionNo: string, round: number) {
+function pollJudge(submissionNo: string, round: number, qid: number) {
+  if (disposed || questionId.value !== qid) return
   if (round > 60) {
     judgeSubmitting.value = false
     ElMessage.error('判题超时')
     return
   }
   judgeTimer = setTimeout(async () => {
+    if (disposed || questionId.value !== qid) return
     try {
       const vo = await judgeApi.get(submissionNo)
+      if (disposed || questionId.value !== qid) return
       if (vo.status === 'FINISHED' || vo.status === 'FAILED') {
         judgeResult.value = vo
         judgeSubmitting.value = false
         return
       }
-      pollJudge(submissionNo, round + 1)
+      pollJudge(submissionNo, round + 1, qid)
     } catch {
-      judgeSubmitting.value = false
+      if (!disposed && questionId.value === qid) judgeSubmitting.value = false
     }
   }, 2000)
-}
-
-function onLangChange() {
-  if (editor?.getModel()) monaco.editor.setModelLanguage(editor.getModel()!, MONACO_LANG[language.value] || 'java')
-  // 切语言重置为对应 starter（LeetCode 同行为）；setValue 触发 onDidChangeModelContent 自动同步 code
-  editor?.setValue(starterFor(language.value))
 }
 
 /** 当前语言的 LeetCode 风格默认骨架（无元数据时为空串） */
 function starterFor(lang: string): string {
   return q.value?.codeMetas?.[lang]?.starterCode ?? ''
 }
+
+/** 当前编辑器内容是否相对初始代码有改动（已保存/已提交的代码不算） */
+const hasDirtyCode = computed(() => {
+  if (!editor) return false
+  // 读取 code.value 建立响应式依赖；编辑器变更时该 ref 会同步更新
+  const val = code.value
+  return (
+    val.trim() !== '' &&
+    val !== starterFor(language.value) &&
+    val !== savedDrafts.value[language.value] &&
+    val !== submittedDrafts.value[language.value]
+  )
+})
+
+/** 切换语言：先保存当前语言草稿，再恢复目标语言草稿（无草稿用初始代码） */
+function onLangChange(next: string) {
+  const prev = prevLanguage.value
+  if (next === prev) return
+  const current = editor?.getValue() ?? code.value
+  drafts.value[prev] = current
+  if (!editor?.getModel()) {
+    prevLanguage.value = next
+    return
+  }
+  monacoApi?.editor.setModelLanguage(editor.getModel()!, MONACO_LANG[next] || 'java')
+  const nextValue = drafts.value[next] !== undefined ? drafts.value[next] : starterFor(next)
+  editor.setValue(nextValue)
+  code.value = nextValue
+  drafts.value[next] = nextValue
+  prevLanguage.value = next
+}
+
+/** 保存当前语言代码到本地草稿 */
+function saveCode() {
+  if (!editor) return
+  drafts.value[language.value] = editor.getValue()
+  persistCodeDrafts(draftScope(questionId.value), drafts.value)
+  savedDrafts.value = { ...drafts.value }
+  ElMessage.success('代码已保存')
+}
+
+/** 重置为当前语言的初始代码 */
+async function resetCode() {
+  if (!editor) return
+  try {
+    await ElMessageBox.confirm('确定重置为当前语言的初始代码？当前修改将丢失。', '重置代码', {
+      type: 'warning',
+      confirmButtonText: '重置',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  const starter = starterFor(language.value)
+  editor.setValue(starter)
+  code.value = starter
+  drafts.value[language.value] = starter
+  persistCodeDrafts(draftScope(questionId.value), drafts.value)
+  savedDrafts.value = { ...drafts.value }
+  ElMessage.success('已重置为初始代码')
+}
+
+function onBeforeUnload(e: BeforeUnloadEvent) {
+  flushEssayDraft()
+  if (!hasDirtyCode.value && !hasDirtyAnswer.value) return
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+/** 离开/同路由切题前的未保存确认 */
+async function confirmUnsaved(action: 'leave' | 'switch'): Promise<boolean> {
+  // 登录失效的强制跳转直接放行，避免用户被困在当前页
+  if (isAuthRedirecting()) return true
+  flushEssayDraft()
+  if (!hasDirtyCode.value && !hasDirtyAnswer.value) return true
+  const switching = action === 'switch'
+  try {
+    await ElMessageBox.confirm(
+      switching
+        ? '当前题目还有未保存的代码或未提交的作答，确定切换到下一题？'
+        : '当前题目还有未保存的代码或未提交的作答，确定离开？',
+      switching ? '切换题目' : '离开页面',
+      {
+        type: 'warning',
+        confirmButtonText: switching ? '切换' : '离开',
+        cancelButtonText: '继续作答',
+      },
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+onBeforeRouteLeave(() => confirmUnsaved('leave'))
+
+// 同路由只改参数时不会触发 onBeforeRouteLeave，需要单独拦截（如“随机下一题”）
+onBeforeRouteUpdate(async (to) => {
+  if (String(to.params.id) === props.id) return true
+  return confirmUnsaved('switch')
+})
 
 const JUDGE_RESULT_TAG: Record<string, string> = {
   AC: 'success',
@@ -225,10 +533,25 @@ const JUDGE_RESULT_TAG: Record<string, string> = {
   SE: 'danger',
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('beforeunload', onBeforeUnload)
+})
+
+// 同一组件内只改路由参数时 onMounted 不会重跑：监听 id 重新加载并重建编辑器
+watch(
+  () => props.id,
+  () => {
+    editor?.dispose()
+    editor = null
+    load()
+  },
+)
 onBeforeUnmount(() => {
-  if (evalTimer) clearTimeout(evalTimer)
-  if (judgeTimer) clearTimeout(judgeTimer)
+  disposed = true
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  flushEssayDraft()
+  clearPollTimers()
   editor?.dispose()
   editor = null
 })
@@ -236,21 +559,27 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page" v-loading="loading">
-    <template v-if="q">
-      <!-- 顶部工具条 -->
-      <div class="topbar">
-        <button class="back" title="返回题库" @click="router.push('/practice')">←</button>
-        <span class="crumb">刷题 / {{ TYPE_LABEL[q.type] }}</span>
-        <el-button class="next-btn" plain @click="nextQuestion">随机下一题 →</el-button>
-      </div>
+    <!-- 顶部工具条常驻：即使题目加载失败也能返回题库 -->
+    <div class="topbar">
+      <button class="back" title="返回题库" @click="goBackBank">←</button>
+      <span class="crumb">刷题 / {{ q ? TYPE_LABEL[q.type] : '题目详情' }}</span>
+      <el-button v-if="q" class="next-btn" plain :loading="nextLoading" :disabled="nextLoading" @click="nextQuestion">随机下一题 →</el-button>
+    </div>
 
+    <template v-if="q">
       <!-- 双栏工作台：左题述 · 右作答 -->
       <div class="workbench">
         <aside class="card desc-panel">
           <div class="head-tags">
             <span class="type-chip" :data-t="q.type">{{ TYPE_LABEL[q.type] }}</span>
             <span class="diff-chip" :data-d="q.difficulty">{{ DIFF_LABEL[q.difficulty] }}</span>
-            <span v-for="kp in q.kpNames || []" :key="kp" class="kp">{{ kp }}</span>
+            <span
+              v-for="kp in kpEntries"
+              :key="kp.id ?? kp.name"
+              class="kp kp-link"
+              @click="goKp(kp.id, kp.name)"
+              >{{ kp.name }}</span
+            >
           </div>
           <h1 class="qtitle">#{{ q.id }} · {{ q.title }}</h1>
           <pre class="content">{{ q.content || q.title }}</pre>
@@ -312,7 +641,7 @@ onBeforeUnmount(() => {
                 <p>{{ objectiveResult.analysis }}</p>
               </div>
               <div class="actions">
-                <el-button type="primary" @click="nextQuestion">下一题 →</el-button>
+                <el-button type="primary" :loading="nextLoading" :disabled="nextLoading" @click="nextQuestion">下一题 →</el-button>
               </div>
             </div>
           </template>
@@ -321,14 +650,28 @@ onBeforeUnmount(() => {
           <template v-else-if="isEssay">
             <div class="card block">
               <div class="work-label">作答区</div>
+              <el-alert
+                v-if="aiReady === false"
+                class="ai-tip"
+                type="warning"
+                :closable="false"
+                show-icon
+                title="当前没有默认可用的 AI Key，提交后无法评分"
+              >
+                <template #default>
+                  请先在「模型配置」添加 Key 并设为默认；当前作答会自动保存为本地草稿。
+                </template>
+              </el-alert>
               <el-input
                 v-model="answer"
                 type="textarea"
                 :rows="12"
                 placeholder="写下你的答案，AI 将从要点覆盖、深度、准确性多维度评分"
                 :disabled="evaluating"
+                @input="onEssayInput"
+                @blur="flushEssayDraft"
               />
-              <div class="actions">
+              <div class="actions actions-right">
                 <el-button type="primary" size="large" :loading="evaluating" data-testid="submit-essay" @click="submitEssay">
                   {{ evaluating ? 'AI 评分中…' : '提交评分' }}
                 </el-button>
@@ -371,9 +714,11 @@ onBeforeUnmount(() => {
                   <b>建议</b>
                   <p>{{ evaluation.suggestion }}</p>
                 </div>
-                <div class="actions"><el-button type="primary" @click="nextQuestion">下一题 →</el-button></div>
+                <div class="actions"><el-button type="primary" :loading="nextLoading" :disabled="nextLoading" @click="nextQuestion">下一题 →</el-button></div>
               </template>
-              <el-empty v-else :description="evaluation.error || '评分失败'" />
+              <el-empty v-else :description="evaluation.error || '评分失败'">
+                <el-button size="small" @click="router.push('/profile')">去模型配置</el-button>
+              </el-empty>
             </div>
           </template>
 
@@ -383,6 +728,10 @@ onBeforeUnmount(() => {
               <el-select v-model="language" style="width: 150px" @change="onLangChange">
                 <el-option v-for="l in LANGS" :key="l.value" :value="l.value" :label="l.label" />
               </el-select>
+              <div class="code-actions">
+                <el-button class="soft-red-btn" type="danger" @click="resetCode">重置</el-button>
+                <el-button class="soft-green-btn" type="success" @click="saveCode">保存</el-button>
+              </div>
               <span class="limits"
                 >⏱ {{ ((q.timeLimitMs || 2000) / 1000).toFixed(1) }}s · 💾
                 {{ Math.round((q.memoryLimitKb || 262144) / 1024) }}MB</span
@@ -420,7 +769,7 @@ onBeforeUnmount(() => {
 期望：{{ (judgeResult.failedCase as any).expected ?? '(隐藏)' }}
 实际：{{ (judgeResult.failedCase as any).actual ?? '(隐藏)' }}</pre
               >
-              <div class="actions"><el-button type="primary" @click="nextQuestion">换一题 →</el-button></div>
+              <div class="actions"><el-button type="primary" :loading="nextLoading" :disabled="nextLoading" @click="nextQuestion">换一题 →</el-button></div>
             </div>
           </template>
         </section>
@@ -432,9 +781,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  max-width: 1320px;
+  max-width: var(--ci-page-max);
+  height: 100vh;
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 22px 24px 40px;
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .card {
   background: var(--ci-surface);
@@ -449,6 +803,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 14px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 }
 .back {
   width: 34px;
@@ -479,12 +834,12 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(340px, 480px) 1fr;
   gap: 16px;
-  align-items: start;
+  flex: 1;
+  min-height: 0;
 }
 .desc-panel {
-  position: sticky;
-  top: 20px;
-  max-height: calc(100vh - 64px);
+  height: 100%;
+  box-sizing: border-box;
   overflow-y: auto;
 }
 .work-col {
@@ -492,6 +847,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 .work-label {
   font-size: 12px;
@@ -499,6 +858,9 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ci-text-3);
+  margin-bottom: 14px;
+}
+.ai-tip {
   margin-bottom: 14px;
 }
 
@@ -554,6 +916,15 @@ onBeforeUnmount(() => {
   background: rgba(148, 163, 184, 0.1);
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
+.kp-link {
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.kp-link:hover {
+  color: var(--ci-primary-strong);
+  background: var(--ci-primary-soft);
+  border-color: rgba(0, 168, 112, 0.45);
+}
 .qtitle {
   margin: 0 0 14px;
   font-size: 20px;
@@ -580,6 +951,10 @@ onBeforeUnmount(() => {
   margin-top: 18px;
   display: flex;
   gap: 10px;
+}
+/* 简答题：提交评分按钮靠右 */
+.actions-right {
+  justify-content: flex-end;
 }
 .analysis {
   background: var(--ci-bg-soft);
@@ -616,6 +991,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 14px;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  position: relative;
   padding: 14px 18px;
   border-radius: var(--ci-radius-sm);
   border: 1px solid var(--ci-border);
@@ -670,10 +1048,14 @@ onBeforeUnmount(() => {
   color: #fff;
 }
 .opt-text {
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
   line-height: 1.6;
   color: var(--ci-text-2);
   white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* 选择题结果 */
@@ -796,6 +1178,13 @@ onBeforeUnmount(() => {
   gap: 14px;
   padding: 10px 14px;
 }
+.code-actions {
+  display: flex;
+  gap: 6px;
+}
+.code-actions .el-button + .el-button {
+  margin-left: 0;
+}
 .limits {
   color: var(--ci-text-3);
   font-size: 12.5px;
@@ -854,12 +1243,25 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 @media (max-width: 980px) {
+  .page {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
   .workbench {
     grid-template-columns: 1fr;
+    flex: none;
+    height: auto;
   }
   .desc-panel {
-    position: static;
+    height: auto;
     max-height: none;
+    overflow: visible;
+  }
+  .work-col {
+    height: auto;
+    overflow: visible;
+    padding-right: 0;
   }
 }
 </style>

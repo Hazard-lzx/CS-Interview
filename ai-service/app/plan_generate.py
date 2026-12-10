@@ -1,4 +1,4 @@
-"""P8 周计划生成（M9）—— docs/05-Prompt体系设计.md §8
+"""P8 周计划生成
 
 HTTP 同步接口 POST /ai/plan/generate（plan 服务调用，plan 侧 90s 超时兜底 +
 失败降级规则模板）。resolve_key(userId) 拉 BYOK，LLM 输出 JSON 解析
@@ -20,7 +20,7 @@ logger = logging.getLogger("ai-service.plan_generate")
 
 router = APIRouter()
 
-PLAN_MAX_TOKENS = 2048  # 05 §0：计划 2048
+PLAN_MAX_TOKENS = 2048  # 计划文本上限 2048 token
 
 SYSTEM_PROMPT = """你是备考规划师。基于候选人画像数据生成周计划, 输出 JSON。
 规则:
@@ -45,7 +45,7 @@ class PlanProfile(BaseModel):
 
 
 class PlanGenerateRequest(BaseModel):
-    """03 文档 §6.2 请求契约 + userId（BYOK resolve 用）"""
+    """请求体 + userId（BYOK resolve 用）"""
 
     userId: int
     targetPosition: str = "backend"

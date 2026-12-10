@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 判题任务（02 文档 §5.1，judge_task 表）
+ * 判题任务（judge_task 表）
  */
 @Data
 @TableName("judge_task")
@@ -56,6 +56,9 @@ public class JudgeTask {
 
     /** 运行错误(stderr节选) */
     private String runtimeError;
+
+    /** 失败用例明细 JSON；Kafka 投递失败后重放时复用 */
+    private String failedCase;
 
     private LocalDateTime createdAt;
 

@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 面试消息流水（M7）。meta 为 JSON 字符串（追问深度/token 用量/判题结果），
+ * 面试消息流水。meta 为 JSON 字符串（追问深度/token 用量/判题结果），
  * 手动序列化存取，不用 TypeHandler。
  */
 @Data
@@ -27,6 +27,15 @@ public class InterviewMessage {
     private String stage;
 
     private String content;
+
+    /** 客户端发言幂等键；AI/系统消息为空。 */
+    private String clientRequestId;
+
+    /** 用户消息派发状态：PENDING/DISPATCHING/COMPLETED/FAILED；非用户消息为空。 */
+    private String dispatchStatus;
+
+    /** 开始派发时间，用于识别进程重启后遗留的 DISPATCHING 消息。 */
+    private LocalDateTime dispatchStartedAt;
 
     /** JSON 字符串：追问深度/token 用量/判题结果等 */
     private String meta;

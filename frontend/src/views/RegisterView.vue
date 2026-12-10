@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { authApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 
@@ -26,14 +26,28 @@ async function onSubmit() {
     return
   }
   loading.value = true
+  let registered = false
   try {
     await authApi.register({ username: form.username, password: form.password })
+    registered = true
     // 注册成功后自动登录
     await auth.login(form.username, form.password)
     ElMessage.success('注册成功，欢迎加入！')
-    router.push('/')
+    router.push('/dashboard')
   } catch {
-    /* 拦截器已提示 */
+    // 注册已成功、仅自动登录失败：明确告知账号已创建，引导直接去登录
+    if (registered) {
+      try {
+        await ElMessageBox.alert(
+          '账号已创建成功，但自动登录失败。请直接使用刚注册的账号登录。',
+          '注册成功',
+          { confirmButtonText: '去登录', type: 'success' },
+        )
+      } catch {
+        /* 关闭弹窗也继续引导到登录页 */
+      }
+      router.replace('/login')
+    }
   } finally {
     loading.value = false
   }
@@ -42,6 +56,10 @@ async function onSubmit() {
 
 <template>
   <div class="register-page">
+    <button class="page-back" type="button" title="返回首页" @click="router.push('/')">
+      ← 返回首页
+    </button>
+
     <!-- 环境光 -->
     <div class="ambient" aria-hidden="true">
       <div class="glow glow-a" />
@@ -162,6 +180,32 @@ async function onSubmit() {
   grid-template-columns: 1.1fr 1fr;
   min-height: 100vh;
   background: var(--ci-bg);
+}
+
+/* ---------- 左上返回 ---------- */
+.page-back {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ci-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ci-text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.page-back:hover {
+  color: var(--ci-text);
+  border-color: var(--ci-border-strong);
 }
 
 /* ---------- 环境光 ---------- */

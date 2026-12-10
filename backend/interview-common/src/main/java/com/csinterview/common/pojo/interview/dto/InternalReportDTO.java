@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 报告回调请求（ai-service → interview POST /internal/reports，03 文档 §6.3）。
+ * 报告回调请求（ai-service → interview POST /internal/reports）。
  *
  * <p>status=1 携带完整报告字段；status=2 仅携带 error（生成失败落库，前端可提示重试）。
  * List/Map 字段由 Jackson 反序列化，落库时手动序列化为 JSON 字符串。</p>

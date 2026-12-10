@@ -1,9 +1,9 @@
-"""BYOK LLM 适配层（M5）
+"""BYOK LLM 适配层
 
 - 四要素（provider/apiKey/baseUrl/modelName）→ LangChain ChatOpenAI 实例，LRU 缓存复用底层连接池
 - 所有 LLM 调用统一走此层：非流式 ainvoke / 流式 astream（stream_usage=True 统一取回 token 用量）
 - 缓存 key 使用 apiKey 摘要（明文 Key 只存在于 ChatOpenAI 实例内部，日志严禁输出）
-- M6 LangGraph 面试官 Agent 直接复用 get_chat_model 产出模型实例
+- LangGraph 面试官 Agent 直接复用 get_chat_model 产出模型实例
 """
 import hashlib
 import logging

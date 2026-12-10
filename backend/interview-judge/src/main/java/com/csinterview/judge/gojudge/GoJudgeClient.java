@@ -14,13 +14,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * go-judge 沙箱客户端（criyle/executorserver REST 封装，M8）。
+ * go-judge 沙箱客户端（criyle/executorserver REST 封装）。
  *
  * <p>POST /run 执行单条命令；三语言差异只体现在 args 与 copyIn：
  * java 先 compileJava（copyOutCached 产物 fileId）再 runJava；
  * python3 / javascript 直接 runSource。</p>
  *
- * <p>资源限制（01 文档 §M8）：CPU = 题目时限、墙钟 = 2 倍、内存 = 题目上限；
+ * <p>资源限制：CPU = 题目时限、墙钟 = 2 倍、内存 = 题目上限；
  * 沙箱默认禁网络/禁多进程（procLimit 收紧）。</p>
  */
 @Slf4j

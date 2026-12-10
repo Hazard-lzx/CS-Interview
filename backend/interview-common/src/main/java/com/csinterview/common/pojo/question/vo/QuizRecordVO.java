@@ -12,6 +12,9 @@ public class QuizRecordVO {
 
     private Long id;
 
+    /** 简答 AI 评分 ID（用于回看评分详情）；非简答题为 null */
+    private Long evaluationId;
+
     private Long questionId;
 
     private String questionTitle;

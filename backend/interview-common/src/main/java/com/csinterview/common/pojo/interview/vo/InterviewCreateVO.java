@@ -3,7 +3,7 @@ package com.csinterview.common.pojo.interview.vo;
 import lombok.Data;
 
 /**
- * 创建面试会话响应（03 文档 §4.1）
+ * 创建面试会话响应
  */
 @Data
 public class InterviewCreateVO {

@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 计划项（M9）：按周组织，day_no 为空表示周内弹性任务。
+ * 计划项：按周组织，day_no 为空表示周内弹性任务。
  */
 @Data
 @TableName("plan_item")

@@ -1,13 +1,13 @@
-"""面试编排 API（M6）—— 03 文档 6.1 契约实现
+"""面试编排 API
 
-接口（全部 X-Internal-Token 鉴权；SSE 事件协议 = 03 文档 4.2）：
+接口（全部 X-Internal-Token 鉴权；SSE 事件协议）：
 - POST /ai/interview/start                  启动/恢复一场面试（SSE 流式开场白）
 - POST /ai/interview/{threadId}/message     用户发言（SSE 流式回复）
 - POST /ai/interview/{threadId}/code-result 回填判题结果（SSE 流式点评）
 - POST /ai/interview/{threadId}/end         主动结束（SSE 流式收尾）
 - GET  /ai/interview/{threadId}/state       查询当前阶段（断线恢复用，非 SSE）
 
-BYOK：四要素走 X-AI-* Header（同 M5 chat/stream），经 contextvar 注入节点，
+BYOK：四要素走 X-AI-* Header（同 /ai/chat/stream），经 contextvar 注入节点，
 绝不写入 state/checkpoint。X-AI-Key-Id + X-User-Id 存在时回传 token 用量。
 
 curl 冒烟（dev）：
@@ -49,7 +49,7 @@ router = APIRouter(prefix="/ai/interview", dependencies=[Depends(require_interna
 # ---------------- 请求模型 ----------------
 
 class StartConfig(BaseModel):
-    """创建面试的可选项（03 文档 4.1 config）"""
+    """创建面试的可选项（config）"""
 
     coding_enabled: bool = Field(True, alias="codingEnabled")
     followup_max: int = Field(2, alias="followupMax")
@@ -58,7 +58,7 @@ class StartConfig(BaseModel):
 
 
 class StartRequest(BaseModel):
-    """启动面试（03 文档 6.1）。preselectedQuestions 保留原始 dict
+    """启动面试。preselectedQuestions 保留原始 dict
     （含 keyPoints/content 等可选富字段，供评分锚定与题目陈述）。"""
 
     session_id: int = Field(alias="sessionId")
@@ -78,6 +78,9 @@ class MessageRequest(BaseModel):
     """用户发言"""
 
     content: str
+    request_id: str = Field("", alias="requestId", max_length=64)
+
+    model_config = {"populate_by_name": True}
 
 
 class CodeResultRequest(BaseModel):
@@ -115,6 +118,7 @@ def _summary(values: dict) -> dict:
         "followupDepth": int(values.get("followup_depth") or 0),
         "finished": bool(values.get("finished")),
         "answeredCount": len(values.get("scores") or []),
+        "processedMessageIds": list(values.get("processed_message_ids") or []),
     }
 
 
@@ -199,7 +203,7 @@ def _build_initial_state(req: StartRequest, thread_id: str) -> dict:
 
 async def _sse_from_graph(graph, config: dict, graph_input, *, byok: dict,
                           user_id: int | None, key_id: int | None) -> StreamingResponse:
-    """astream_events → SSE 桥接（04 文档 §5）。
+    """astream_events → SSE 桥接。
 
     - token 只透传 interviewer 标签（评分官静默，双 Agent 隔离）
     - on_custom_event 直通（stage / interrupt / final）
@@ -300,7 +304,7 @@ async def interview_start(
 
     if snapshot.values or snapshot.next:
         if not snapshot.values.get("finished") and _waiting_for(snapshot) == "none":
-            # 上次执行中断在节点中间（客户端断连 / LLM 失败）：按 04 §7 重试语义
+            # 上次执行中断在节点中间（客户端断连 / LLM 失败）：按重试语义处理
             # 从 checkpoint 续跑——重跑被中断的节点直至下一个等待点
             logger.info("interview start re-drive stuck thread=%s stage=%s",
                         thread_id, snapshot.values.get("stage"))
@@ -358,7 +362,7 @@ async def interview_message(
     x_ai_base_url: str = Header(""),
     x_ai_key_id: int | None = Header(None),
 ):
-    """用户发言（每轮对话 = 一次 human-in-the-loop 恢复，04 文档 §4）"""
+    """用户发言（每轮对话 = 一次 human-in-the-loop 恢复）"""
     graph, snapshot = await _snapshot_or_404(thread_id)
     waiting = _waiting_for(snapshot)
     if waiting not in ("message", "closing_question"):
@@ -366,7 +370,8 @@ async def interview_message(
             raise HTTPException(status_code=409, detail="面试已结束")
         raise HTTPException(status_code=409, detail=f"当前不在等待用户发言（等待: {waiting}），可调用 /start 续跑中断的面试")
     return await _sse_from_graph(
-        graph, _config(thread_id), Command(resume={"action": "message", "content": req.content}),
+        graph, _config(thread_id),
+        Command(resume={"action": "message", "content": req.content, "requestId": req.request_id}),
         byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
         user_id=x_user_id, key_id=x_ai_key_id,
     )
@@ -383,7 +388,7 @@ async def interview_code_result(
     x_ai_base_url: str = Header(""),
     x_ai_key_id: int | None = Header(None),
 ):
-    """回填判题结果（M8 judge 产出由 interview-service 转发），恢复图执行。
+    """回填判题结果（judge 产出由 interview-service 转发），恢复图执行。
 
     judgeResult 建议含 result/passedCases/totalCases/timeMs/memoryKb/code/language。
     """

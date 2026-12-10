@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { dashboardApi, planApi, profileApi } from '@/api'
-import type { DashboardVO, StudyPlanVO, UserProfileVO } from '@/types'
+import { POSITION_LABEL, POSITION_OPTIONS } from '@/constants/position'
+import { ensureAiReady } from '@/utils/aiReady'
+import type { DashboardVO, PlanItemVO, StudyPlanVO, UserProfileVO } from '@/types'
 
-const POSITION_LABEL: Record<string, string> = {
-  backend: '后端',
-  frontend: '前端',
-  algorithm: '算法',
-  qa: '测试',
-  common: '通用',
-}
+const router = useRouter()
+
 const RESOURCE_TAG: Record<string, { label: string; type: any }> = {
   quiz: { label: '八股复习', type: 'primary' },
   interview: { label: '模拟面试', type: 'warning' },
-  review: { label: '错题回顾', type: 'info' },
+  review: { label: '错题回顾', type: 'danger' },
 }
 
 const profile = ref<UserProfileVO | null>(null)
@@ -24,6 +22,8 @@ const loading = ref(false)
 
 // 计划生成：触发后轮询列表直到新计划出现（异步生成，90s 兜底）
 const generating = ref(false)
+/** 页面是否已卸载：轮询循环据此停止，避免离页后继续请求/弹消息 */
+let disposed = false
 const genForm = reactive({ weeks: 4 })
 const expandedId = ref<number | null>(null)
 const planDetail = ref<StudyPlanVO | null>(null)
@@ -31,6 +31,8 @@ const planDetail = ref<StudyPlanVO | null>(null)
 // 画像编辑
 const profileDialog = ref(false)
 const profileForm = reactive({ targetPosition: 'backend', examDeadline: '' as string | any, selfLevel: 2 })
+/** 正在提交打卡的计划项 ID，防止重复请求 */
+const checkingItems = ref<Set<number>>(new Set())
 
 const pct = (v: number | null | undefined) =>
   v == null ? '-' : `${Math.round(v * 100)}%`
@@ -58,27 +60,37 @@ async function loadAll() {
 }
 
 async function onGenerate() {
+  if (!(await ensureAiReady('生成 AI 学习计划'))) return
+  if (disposed) return
   generating.value = true
   const knownMax = Math.max(0, ...plans.value.map((p) => p.id))
   try {
     await planApi.generate(genForm.weeks)
+    if (disposed) return
     ElMessage.success('计划生成中，通常需要几十秒')
-    // 轮询最多 120s，等新计划落库
-    for (let i = 0; i < 60; i++) {
+    // 轮询最多 120s，等新计划落库；离页后立即停止，不再打接口/弹消息
+    for (let i = 0; i < 60 && !disposed; i++) {
       await new Promise((r) => setTimeout(r, 2000))
+      if (disposed) return
       const list = await planApi.list()
-      if (list.some((p) => p.id > knownMax)) {
+      if (disposed) return
+      const created = list.find((p) => p.id > knownMax)
+      if (created) {
         plans.value = list
-        ElMessage.success('计划已生成')
-        generating.value = false
+        if (created.title.includes('离线模板')) {
+          ElMessage.warning('AI 生成失败，已降级为离线模板计划，请检查模型配置')
+        } else {
+          ElMessage.success('计划已生成')
+        }
         return
       }
     }
+    if (disposed) return
     ElMessage.warning('生成耗时较长，请稍后刷新查看')
   } catch {
     /* 拦截器已提示 */
   } finally {
-    generating.value = false
+    if (!disposed) generating.value = false
   }
 }
 
@@ -97,18 +109,73 @@ async function toggleDetail(plan: StudyPlanVO) {
 }
 
 async function onCheck(itemId: number) {
-  if (!planDetail.value) return
+  const detail = planDetail.value
+  if (!detail || checkingItems.value.has(itemId)) return
+  const planId = detail.id
+  checkingItems.value.add(itemId)
   try {
-    const vo = await planApi.check(planDetail.value.id, itemId)
-    const item = planDetail.value.items?.find((i) => i.id === itemId)
+    const vo = await planApi.check(planId, itemId)
+    const item = detail.items?.find((i) => i.id === itemId)
+    const wasDone = item?.status === 1
     if (item) {
       item.status = vo.status
       item.completedAt = vo.completedAt
     }
-    const plan = plans.value.find((p) => p.id === planDetail.value!.id)
-    if (plan) {
-      plan.doneItems += vo.status === 1 ? 1 : -1
+    const plan = plans.value.find((p) => p.id === planId)
+    const nowDone = vo.status === 1
+    if (plan && item && wasDone !== nowDone) {
+      plan.doneItems = Math.max(0, plan.doneItems + (nowDone ? 1 : -1))
     }
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    checkingItems.value.delete(itemId)
+  }
+}
+
+/** 弱项 / 强项 → 对应知识点题库 */
+function goKp(kp: { kpId: number; kpName: string }) {
+  router.push({
+    path: '/practice',
+    query: { tab: 'bank', kpId: String(kp.kpId), kpName: kp.kpName },
+  })
+}
+
+/** 计划项 → 对应练习入口 */
+function openPlanItem(plan: StudyPlanVO, item: PlanItemVO) {
+  if (!item.resourceType) return
+  if (item.resourceType === 'interview') {
+    router.push('/interviews')
+    return
+  }
+  const query: Record<string, string> = {
+    tab: item.resourceType === 'review' ? 'wrong' : 'bank',
+  }
+  if (plan.targetPosition) query.positionType = plan.targetPosition
+  const kpId = item.kpIds?.[0]
+  if (kpId != null) query.kpId = String(kpId)
+  if (item.resourceType === 'review') query.status = '1'
+  router.push({ path: '/practice', query })
+}
+
+async function onDelete(plan: StudyPlanVO) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除计划「${plan.title}」？删除后无法恢复。`,
+      '删除学习计划',
+      { type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  try {
+    await planApi.remove(plan.id)
+    if (expandedId.value === plan.id) {
+      expandedId.value = null
+      planDetail.value = null
+    }
+    plans.value = plans.value.filter((p) => p.id !== plan.id)
+    ElMessage.success('计划已删除')
   } catch {
     /* 拦截器已提示 */
   }
@@ -136,6 +203,9 @@ async function onSaveProfile() {
 }
 
 onMounted(loadAll)
+onBeforeUnmount(() => {
+  disposed = true
+})
 </script>
 
 <template>
@@ -148,7 +218,7 @@ onMounted(loadAll)
       </div>
       <div class="hero-btns">
         <el-button @click="openProfile">备考画像</el-button>
-        <el-button type="primary" @click="$router.push('/')">去模拟面试</el-button>
+        <el-button type="primary" @click="$router.push('/interviews')">去模拟面试</el-button>
       </div>
     </div>
 
@@ -196,7 +266,13 @@ onMounted(loadAll)
       <div class="panel">
         <h3 class="panel-title"><span class="dot bad" />弱项 TopN</h3>
         <el-empty v-if="!dashboard?.weakPoints?.length" description="暂无画像数据，先去刷几道题" :image-size="60" />
-        <div v-for="p in dashboard?.weakPoints || []" :key="p.kpId" class="kp-row">
+        <div
+          v-for="p in dashboard?.weakPoints || []"
+          :key="p.kpId"
+          class="kp-row clickable"
+          role="button"
+          @click="goKp(p)"
+        >
           <span class="kp-name">{{ p.kpName || `知识点#${p.kpId}` }}</span>
           <div class="kp-bar">
             <div class="bar-track">
@@ -205,12 +281,19 @@ onMounted(loadAll)
           </div>
           <span class="kp-pct bad">{{ Math.round(p.mastery * 100) }}%</span>
           <span class="kp-samples">{{ p.sampleCount }} 次</span>
+          <span class="kp-go">→</span>
         </div>
       </div>
       <div class="panel">
         <h3 class="panel-title"><span class="dot good" />强项 TopN</h3>
         <el-empty v-if="!dashboard?.strongPoints?.length" description="暂无数据" :image-size="60" />
-        <div v-for="p in dashboard?.strongPoints || []" :key="p.kpId" class="kp-row">
+        <div
+          v-for="p in dashboard?.strongPoints || []"
+          :key="p.kpId"
+          class="kp-row clickable"
+          role="button"
+          @click="goKp(p)"
+        >
           <span class="kp-name">{{ p.kpName || `知识点#${p.kpId}` }}</span>
           <div class="kp-bar">
             <div class="bar-track">
@@ -219,6 +302,7 @@ onMounted(loadAll)
           </div>
           <span class="kp-pct good">{{ Math.round(p.mastery * 100) }}%</span>
           <span class="kp-samples">{{ p.sampleCount }} 次</span>
+          <span class="kp-go">→</span>
         </div>
       </div>
     </div>
@@ -259,6 +343,18 @@ onMounted(loadAll)
             <el-tag v-if="plan.status === 1" type="success" size="small" effect="dark">进行中</el-tag>
             <el-tag v-else-if="plan.status === 2" size="small" effect="dark">已完成</el-tag>
             <el-tag v-else type="info" size="small">已废弃</el-tag>
+            <el-tag v-if="plan.title.includes('离线模板')" type="warning" size="small" effect="light"
+              >离线模板</el-tag
+            >
+            <el-button
+              class="plan-delete"
+              size="small"
+              link
+              type="danger"
+              data-testid="delete-plan"
+              @click.stop="onDelete(plan)"
+              >删除</el-button
+            >
             <span class="chevron" :class="{ open: expandedId === plan.id }">▾</span>
           </div>
         </div>
@@ -274,6 +370,7 @@ onMounted(loadAll)
             >
               <el-checkbox
                 :model-value="item.status === 1"
+                :disabled="checkingItems.has(item.id)"
                 data-testid="plan-item-check"
                 @change="onCheck(item.id)"
               />
@@ -281,7 +378,12 @@ onMounted(loadAll)
                 {{ RESOURCE_TAG[item.resourceType]?.label || item.resourceType }}
               </el-tag>
               <span class="item-day">{{ item.dayNo ? `Day ${item.dayNo}` : '弹性' }}</span>
-              <span class="item-content" :class="{ done: item.status === 1 }">{{ item.content }}</span>
+              <span
+                class="item-content"
+                :class="{ done: item.status === 1, linkable: !!item.resourceType }"
+                @click="openPlanItem(plan, item)"
+                >{{ item.content }}</span
+              >
             </div>
           </template>
         </div>
@@ -293,10 +395,12 @@ onMounted(loadAll)
       <el-form label-width="100px">
         <el-form-item label="目标岗位">
           <el-select v-model="profileForm.targetPosition" style="width: 220px">
-            <el-option label="后端开发" value="backend" />
-            <el-option label="前端开发" value="frontend" />
-            <el-option label="算法" value="algorithm" />
-            <el-option label="测试开发" value="qa" />
+            <el-option
+              v-for="opt in POSITION_OPTIONS"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="备考截止">
@@ -321,7 +425,7 @@ onMounted(loadAll)
 
 <style scoped>
 .page {
-  max-width: 1120px;
+  max-width: var(--ci-page-max);
   margin: 0 auto;
   padding: 36px 24px 48px;
 }
@@ -451,6 +555,20 @@ onMounted(loadAll)
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
+}
+.kp-row.clickable {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 6px;
+  margin: 0 -6px 6px;
+  transition: background 0.15s ease;
+}
+.kp-row.clickable:hover {
+  background: var(--ci-primary-soft);
+}
+.kp-go {
+  font-size: 12px;
+  color: var(--ci-text-3);
 }
 .kp-name {
   width: 130px;
@@ -624,6 +742,13 @@ onMounted(loadAll)
 .item-content {
   font-size: 13.5px;
   color: var(--ci-text-2);
+}
+.item-content.linkable {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.item-content.linkable:hover {
+  color: var(--ci-primary-strong);
 }
 .item-content.done {
   color: var(--ci-text-3);

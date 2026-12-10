@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * ai-service POST /ai/plan/generate 响应 data（03 文档 §6.2，M9）
+ * ai-service POST /ai/plan/generate 响应 data
  */
 @Data
 public class AiPlanVO {

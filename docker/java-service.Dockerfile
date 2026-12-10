@@ -1,7 +1,6 @@
 # =====================================================================
-# 通用 Java 服务镜像（M10）：构建参数 SERVICE 指定模块名
-#   interview-gateway / interview-user / interview-question /
-#   interview-interview / interview-judge / interview-plan
+# 通用 Java 服务镜像：构建参数 SERVICE 指定模块名
+#   interview-gateway / interview-app / interview-judge
 # 构建上下文必须为 backend/ 目录
 # =====================================================================
 FROM maven:3.9-eclipse-temurin-17 AS build
@@ -26,5 +25,5 @@ ARG SERVICE
 WORKDIR /app
 COPY --from=build /src/interview-${SERVICE}/target/*.jar /app/app.jar
 ENV TZ=Asia/Shanghai
-# 容器内注册到 Nacos 的 IP 由 Docker 网络自动分配，无需指定
+# 容器内服务通过 Docker Compose 服务名和静态 URL 互通
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "/app/app.jar"]

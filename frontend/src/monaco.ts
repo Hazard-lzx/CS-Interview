@@ -1,5 +1,5 @@
 /**
- * Monaco 编辑器接入（M7 上下文包 §3.6）：
+ * Monaco 编辑器接入：
  * vite 下用 ?worker 直载 worker；java/python3 为内置 basic-language 高亮。
  */
 import * as monaco from 'monaco-editor'

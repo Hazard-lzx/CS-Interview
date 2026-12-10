@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 知识点掌握度快照（EMA + 时间衰减）。写入方为 plan 服务（M9），
+ * 知识点掌握度快照（EMA + 时间衰减）。写入方为 plan 服务，
  * question 服务只读（组卷弱项优先策略）。
  */
 @Data

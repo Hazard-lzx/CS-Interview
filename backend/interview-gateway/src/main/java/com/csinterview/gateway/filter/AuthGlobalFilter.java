@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,8 +33,8 @@ import java.util.UUID;
  * 认证全局过滤器：
  * 1. 生成/透传 X-Trace-Id（响应头回写）
  * 2. 防伪造：清除外部传入的 X-User-Id / X-User-Role
- * 3. 白名单（/api/auth/**）放行，其余校验 Bearer access token
- * 4. 校验通过后查 Redis 黑名单（登出/刷新轮换拉黑）
+ * 3. 白名单（register/login/refresh 精确路径，见 ApiRoutes）放行，其余校验 Bearer access token
+ * 4. 校验通过后查 Redis 黑名单（登出/刷新轮换拉黑；Redis 异常 fail-closed，拒绝请求）
  * 5. 校验通过后向下游透传 X-User-Id / X-User-Role
  */
 @Slf4j
@@ -41,6 +42,11 @@ import java.util.UUID;
 public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     private static final String BEARER_PREFIX = "Bearer ";
+
+    /** 黑名单校验结果：UNAVAILABLE 与正常放行区分开，按 fail-closed 拒绝 */
+    private enum BlacklistState {
+        ACTIVE, REVOKED, UNAVAILABLE
+    }
 
     private final JwtProperties jwtProperties;
     private final ObjectMapper objectMapper;
@@ -63,12 +69,14 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                 .filter(s -> !s.isBlank())
                 .orElseGet(() -> UUID.randomUUID().toString().replace("-", ""));
 
-        // 清除外部伪造的内部透传头，并写入 traceId
+        // 清除外部伪造的内部透传头，写入 traceId 与客户端 IP（IP 维度登录锁定依赖）
         ServerWebExchange mutated = exchange.mutate()
                 .request(r -> r.headers(h -> {
                     h.remove(CommonConstants.HEADER_USER_ID);
                     h.remove(CommonConstants.HEADER_USER_ROLE);
+                    h.remove(CommonConstants.HEADER_CLIENT_IP);
                     h.set(CommonConstants.HEADER_TRACE_ID, traceId);
+                    h.set(CommonConstants.HEADER_CLIENT_IP, clientIp(exchange));
                 }))
                 .build();
         mutated.getResponse().getHeaders().set(CommonConstants.HEADER_TRACE_ID, traceId);
@@ -95,16 +103,21 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             return reject(mutated, ErrorCode.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
         }
 
-        // 黑名单校验（登出/刷新轮换拉黑）；Redis 故障时降级放行，不阻断业务
+        // 黑名单校验（登出/刷新轮换拉黑）；Redis 故障时 fail-closed，不放过已拉黑 Token
         String token = authorization.substring(BEARER_PREFIX.length());
         String blacklistKey = CommonConstants.AUTH_BLACKLIST_PREFIX + JwtUtils.fingerprint(token);
         return redisTemplate.hasKey(blacklistKey)
+                .map(hit -> Boolean.TRUE.equals(hit) ? BlacklistState.REVOKED : BlacklistState.ACTIVE)
                 .onErrorResume(e -> {
-                    log.warn("黑名单 Redis 异常，降级放行 path={} reason={}", path, e.getMessage());
-                    return Mono.just(false);
+                    log.error("黑名单 Redis 异常，按 fail-closed 拒绝 path={} userId={} reason={}",
+                            path, claims.getSubject(), e.getMessage());
+                    return Mono.just(BlacklistState.UNAVAILABLE);
                 })
-                .flatMap(blacklisted -> {
-                    if (Boolean.TRUE.equals(blacklisted)) {
+                .flatMap(state -> {
+                    if (state == BlacklistState.UNAVAILABLE) {
+                        return reject(mutated, ErrorCode.INTERNAL_ERROR, HttpStatus.SERVICE_UNAVAILABLE);
+                    }
+                    if (state == BlacklistState.REVOKED) {
                         log.debug("Token 已拉黑 path={} userId={}", path, claims.getSubject());
                         return reject(mutated, ErrorCode.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
                     }
@@ -123,8 +136,20 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                 });
     }
 
-    private Mono<Void> reject(ServerWebExchange exchange, ErrorCode errorCode, HttpStatus status) {
-        ServerHttpResponse response = exchange.getResponse();
+    /**
+     * 客户端真实 IP：X-Forwarded-For 第一段（前置 Nginx 覆盖写入）→ 兜底 TCP 对端。
+     * 信任模型与 RateLimitGlobalFilter.clientIp 一致。
+     */
+    private String clientIp(ServerWebExchange exchange) {
+        String xff = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return xff.split(",")[0].trim();
+        }
+        InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
+        return remote == null ? "unknown" : remote.getAddress().getHostAddress();
+    }
+
+    private Mono<Void> reject(ServerWebExchange exchange, ErrorCode errorCode, HttpStatus status) {        ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] body;

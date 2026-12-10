@@ -1,4 +1,4 @@
-# go-judge 判题沙箱（M8）
+# go-judge 判题沙箱
 # 基础镜像默认不含 JDK/Node，这里补齐三语言运行时：
 #   java（javac 编译 + java 运行）/ python3 / node
 # 国内网络拉不动 Docker Hub 时，先手动拉取并 retag：

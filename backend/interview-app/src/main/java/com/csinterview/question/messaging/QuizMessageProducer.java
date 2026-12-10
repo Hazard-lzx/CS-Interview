@@ -56,16 +56,23 @@ public class QuizMessageProducer {
      * 发送刷题行为事件（eventType=QUIZ）：题目挂多个知识点时每 kp 一条，无知识点发一条 kpId=null。
      * 行为事件属于旁路数据，发送失败仅告警不影响主流程。
      */
-    public void sendQuizBehaviorEvents(Long userId, Long questionId, Integer correct, Double score) {
+    public void sendQuizBehaviorEvents(Long userId, Long questionId, Integer correct,
+                                       Double score, Long recordId) {
         List<Long> kpIds = questionKpMapper.selectList(
                         new LambdaQueryWrapper<QuestionKp>().eq(QuestionKp::getQuestionId, questionId))
                 .stream().map(QuestionKp::getKpId).toList();
         if (kpIds.isEmpty()) {
-            doSend(userId, BehaviorEventMessage.quiz(userId, null, questionId, score, correct));
+            BehaviorEventMessage msg =
+                    BehaviorEventMessage.quiz(userId, null, questionId, score, correct);
+            msg.setEventKey("quiz:" + recordId + ":none");
+            doSend(userId, msg);
             return;
         }
         for (Long kpId : kpIds) {
-            doSend(userId, BehaviorEventMessage.quiz(userId, kpId, questionId, score, correct));
+            BehaviorEventMessage msg =
+                    BehaviorEventMessage.quiz(userId, kpId, questionId, score, correct);
+            msg.setEventKey("quiz:" + recordId + ":" + kpId);
+            doSend(userId, msg);
         }
     }
 

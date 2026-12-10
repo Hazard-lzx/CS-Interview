@@ -21,12 +21,14 @@ import com.csinterview.interview.messaging.ReportMessageProducer;
 import com.csinterview.interview.support.SseEmitterManager;
 import com.csinterview.user.service.ApiKeyService;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import java.net.http.HttpResponse;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -36,8 +38,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -68,6 +72,12 @@ public class InterviewStreamService {
 
     private static final int ROLE_AI = 0;
     private static final int ROLE_USER = 1;
+    private static final String DISPATCH_PENDING = "PENDING";
+    private static final String DISPATCHING = "DISPATCHING";
+    private static final String DISPATCH_COMPLETED = "COMPLETED";
+    private static final String DISPATCH_FAILED = "FAILED";
+    private static final Duration STALE_DISPATCH_AFTER = Duration.ofMinutes(2);
+    private static final int RECOVERY_BATCH_SIZE = 100;
 
     private final InterviewSessionService sessionService;
     private final InterviewSessionMapper sessionMapper;
@@ -187,7 +197,7 @@ public class InterviewStreamService {
      * 提交桥接任务：同一 session 严格串行（AI 图状态与消息顺序不被打乱），
      * 总并发受 bridgePool 上限约束，排队不占用线程。
      */
-    private void submitSerial(long sessionId, Runnable task) {
+    private CompletableFuture<Void> submitSerial(long sessionId, Runnable task) {
         CompletableFuture<Void> next = sessionChain.compute(sessionId, (id, prev) -> {
             CompletableFuture<Void> base = prev == null
                     ? CompletableFuture.<Void>completedFuture(null) : prev;
@@ -208,6 +218,7 @@ public class InterviewStreamService {
                 }
             }
         });
+        return next;
     }
 
     /** 断连宽限检查：宽限期内重连（刷新/换标签页）不取消，仍无连接才关闭上游流 */
@@ -252,32 +263,179 @@ public class InterviewStreamService {
         bridgePool.shutdownNow();
     }
 
-    /** POST /{id}/messages：落库用户消息 → 异步桥接 ai-service /message */
-    public void sendMessage(long userId, long sessionId, String content) {
+    /**
+     * POST /{id}/messages：按 (sessionId, requestId) 幂等落库，再异步桥接 ai-service。
+     *
+     * <p>同一 requestId 的断线重试返回原消息 ID；只有 PENDING/FAILED 消息会重新派发。
+     * 若进程在落库后、调用 AI 前崩溃，启动恢复任务会扫描未完成消息并继续处理。</p>
+     */
+    public long sendMessage(long userId, long sessionId, String requestId, String content) {
         InterviewSession session = sessionService.requireOwned(userId, sessionId);
         if (session.getStatus() != InterviewSessionService.STATUS_RUNNING) {
             throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "面试不在进行中");
         }
-        // 落库用户消息
+        String clientRequestId = requestId == null ? "" : requestId.trim();
+        if (clientRequestId.isBlank()) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "requestId 不能为空");
+        }
+
+        InterviewMessage existing = findRequestMessage(sessionId, clientRequestId);
+        if (existing != null) {
+            return reuseRequest(existing, content, session);
+        }
+
         InterviewMessage userMsg = new InterviewMessage();
         userMsg.setSessionId(sessionId);
         userMsg.setRole(ROLE_USER);
         userMsg.setStage(session.getCurrentStage() == null ? "open" : session.getCurrentStage());
         userMsg.setContent(content);
-        messageMapper.insert(userMsg);
+        userMsg.setClientRequestId(clientRequestId);
+        userMsg.setDispatchStatus(DISPATCH_PENDING);
+        try {
+            messageMapper.insert(userMsg);
+        } catch (DuplicateKeyException e) {
+            // 并发重试由唯一键兜底；返回先落库的那条消息。
+            existing = findRequestMessage(sessionId, clientRequestId);
+            if (existing == null) {
+                throw e;
+            }
+            return reuseRequest(existing, content, session);
+        }
+        scheduleDispatch(userMsg, session);
+        return userMsg.getId();
+    }
+
+    private long reuseRequest(InterviewMessage existing, String content, InterviewSession session) {
+        if (!existing.getContent().equals(content)) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(),
+                    "requestId 已用于其他回答，请为新的回答生成新的 requestId");
+        }
+        if (DISPATCH_PENDING.equals(existing.getDispatchStatus())
+                || DISPATCH_FAILED.equals(existing.getDispatchStatus())) {
+            scheduleDispatch(existing, session);
+        }
+        return existing.getId();
+    }
+
+    private InterviewMessage findRequestMessage(long sessionId, String requestId) {
+        return messageMapper.selectOne(new LambdaQueryWrapper<InterviewMessage>()
+                .eq(InterviewMessage::getSessionId, sessionId)
+                .eq(InterviewMessage::getClientRequestId, requestId)
+                .last("LIMIT 1"));
+    }
+
+    /** 原子抢占 PENDING/FAILED 消息，保证并发重试只有一个桥接任务真正调用 AI。 */
+    private void scheduleDispatch(InterviewMessage message, InterviewSession session) {
+        LocalDateTime now = LocalDateTime.now();
+        int claimed = messageMapper.update(null, new LambdaUpdateWrapper<InterviewMessage>()
+                .eq(InterviewMessage::getId, message.getId())
+                .in(InterviewMessage::getDispatchStatus, DISPATCH_PENDING, DISPATCH_FAILED)
+                .set(InterviewMessage::getDispatchStatus, DISPATCHING)
+                .set(InterviewMessage::getDispatchStartedAt, now));
+        if (claimed == 0) {
+            return;
+        }
+        message.setDispatchStatus(DISPATCHING);
+        message.setDispatchStartedAt(now);
 
         // 同会话串行：上一条 AI 流结束后才发起下一条，保证消息顺序与图状态一致
-        submitSerial(sessionId, () -> {
+        CompletableFuture<Void> future = submitSerial(session.getId(), () -> {
             try {
-                KeyResolveVO key = resolveByok(userId);
-                HttpResponse<java.io.InputStream> response = aiClient.message(session.getThreadId(), content, key, userId);
-                bridgeStream(sessionId, session.getCurrentStage(), response);
+                KeyResolveVO key = resolveByok(session.getUserId());
+                HttpResponse<java.io.InputStream> response = aiClient.message(
+                        session.getThreadId(), message.getContent(), message.getClientRequestId(),
+                        key, session.getUserId());
+                bridgeStream(session.getId(), session.getCurrentStage(), response, message.getId());
             } catch (Exception e) {
-                log.error("session={} 消息桥接失败", sessionId, e);
-                emitterManager.send(sessionId, "error",
+                log.error("session={} requestId={} 消息桥接失败",
+                        session.getId(), message.getClientRequestId(), e);
+                markUserMessage(message.getId(), DISPATCH_FAILED);
+                emitterManager.send(session.getId(), "error",
                         Map.of("code", 50000, "message", "AI 回复失败，请重试"));
             }
         });
+        future.whenComplete((unused, ex) -> {
+            if (ex != null) {
+                markUserMessage(message.getId(), DISPATCH_FAILED);
+            }
+        });
+    }
+
+    /**
+     * 单实例启动/运行期恢复：处理崩溃前已落库但未完成派发的回答。
+     *
+     * <p>先查 AI checkpoint 中持久化的 requestId：已处理则只回写状态；
+     * 仍等待用户发言时才重新派发。DISPATCHING 需超过宽限期，避免与正常长回答竞争。</p>
+     */
+    @Scheduled(initialDelayString = "${interview.message-recovery.initial-delay-ms:15000}",
+            fixedDelayString = "${interview.message-recovery.interval-ms:60000}")
+    public void recoverPendingDispatches() {
+        List<InterviewMessage> candidates = messageMapper.selectList(
+                new LambdaQueryWrapper<InterviewMessage>()
+                        .eq(InterviewMessage::getRole, ROLE_USER)
+                        .isNotNull(InterviewMessage::getClientRequestId)
+                        .in(InterviewMessage::getDispatchStatus, DISPATCH_PENDING, DISPATCHING)
+                        .orderByAsc(InterviewMessage::getId)
+                        .last("LIMIT " + RECOVERY_BATCH_SIZE));
+        LocalDateTime staleBefore = LocalDateTime.now().minus(STALE_DISPATCH_AFTER);
+        for (InterviewMessage message : candidates) {
+            if (DISPATCHING.equals(message.getDispatchStatus())
+                    && message.getDispatchStartedAt() != null
+                    && message.getDispatchStartedAt().isAfter(staleBefore)) {
+                continue;
+            }
+            if (activeStreams.containsKey(message.getSessionId())
+                    || sessionChain.containsKey(message.getSessionId())) {
+                continue;
+            }
+            try {
+                recoverOne(message);
+            } catch (Exception e) {
+                log.warn("session={} requestId={} 恢复检查失败，下轮重试",
+                        message.getSessionId(), message.getClientRequestId(), e);
+            }
+        }
+    }
+
+    private void recoverOne(InterviewMessage message) {
+        InterviewSession session = sessionMapper.selectById(message.getSessionId());
+        if (session == null || session.getStatus() != InterviewSessionService.STATUS_RUNNING) {
+            markUserMessage(message.getId(), DISPATCH_FAILED);
+            return;
+        }
+        Map<String, Object> state = extractData(aiClient.state(session.getThreadId()));
+        if (processedMessageIds(state).contains(message.getClientRequestId())) {
+            markUserMessage(message.getId(), DISPATCH_COMPLETED);
+            return;
+        }
+        String waitingFor = String.valueOf(state.get("waitingFor"));
+        if ("message".equals(waitingFor) || "closing_question".equals(waitingFor)) {
+            scheduleDispatch(message, session);
+            return;
+        }
+        if ("code".equals(waitingFor) || Boolean.TRUE.equals(state.get("finished"))) {
+            // 图已经越过发言等待点，说明该回答已被处理；不能再向 /message 重放。
+            markUserMessage(message.getId(), DISPATCH_COMPLETED);
+            return;
+        }
+        log.info("session={} requestId={} 等待 AI checkpoint 收敛后再恢复",
+                message.getSessionId(), message.getClientRequestId());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> processedMessageIds(Map<String, Object> state) {
+        Object value = state.get("processedMessageIds");
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().map(String::valueOf).toList();
+    }
+
+    private void markUserMessage(long messageId, String status) {
+        messageMapper.update(null, new LambdaUpdateWrapper<InterviewMessage>()
+                .eq(InterviewMessage::getId, messageId)
+                .set(InterviewMessage::getDispatchStatus, status)
+                .set(InterviewMessage::getDispatchStartedAt, null));
     }
 
     /** POST /{id}/end：主动结束（进入收尾+final） */
@@ -353,7 +511,9 @@ public class InterviewStreamService {
             submissionNo = r.getData().getSubmissionNo();
         } catch (FeignException e) {
             log.error("session={} 判题提交失败: {}", sessionId, e.getMessage());
-            throw new BizException(ErrorCode.JUDGE_SANDBOX_ERROR.getCode(), "判题服务暂不可用，请稍后重试");
+            // 上游错误体仍是 R 结构，透传真实业务文案（如"算法题不存在"），避免笼统归为服务不可用
+            throw new BizException(ErrorCode.JUDGE_SANDBOX_ERROR.getCode(),
+                    upstreamMessage(e, "判题服务暂不可用，请稍后重试"));
         }
 
         // 2. 代码提交落库：正文为摘要（防超长代码刷屏），完整代码/提交号存 meta
@@ -411,6 +571,12 @@ public class InterviewStreamService {
         Map<String, Object> meta = readMeta(codeMsg);
         String code = String.valueOf(meta.getOrDefault("code", ""));
         String language = String.valueOf(meta.getOrDefault("language", "java"));
+        if (meta.get("judgeResult") != null) {
+            // offset 提交失败会重投同一条 judge.result；结果已落库时不再重复驱动 AI。
+            log.info("judge result already applied, submissionNo={}, session={}",
+                    event.getSubmissionNo(), sessionId);
+            return;
+        }
         if (codeMsg != null) {
             meta.put("judgeResult", buildJudgeResult(event, null));
             InterviewMessage update = new InterviewMessage();
@@ -604,6 +770,11 @@ public class InterviewStreamService {
      * - error：原样转发
      */
     private void bridgeStream(long sessionId, String initialStage, HttpResponse<java.io.InputStream> response) {
+        bridgeStream(sessionId, initialStage, response, null);
+    }
+
+    private void bridgeStream(long sessionId, String initialStage,
+                              HttpResponse<java.io.InputStream> response, Long userMessageId) {
         StringBuilder aiText = new StringBuilder();
         String stage = initialStage == null ? "open" : initialStage;
         String event = null;
@@ -622,7 +793,7 @@ public class InterviewStreamService {
                 } else if (line.startsWith("data:")) {
                     data.append(line.substring(5).trim());
                 } else if (line.isEmpty() && event != null) {
-                    dispatchEvent(sessionId, event, data.toString(), aiText, stage);
+                    dispatchEvent(sessionId, event, data.toString(), aiText, stage, userMessageId);
                     if ("stage".equals(event)) {
                         stage = parseStage(data.toString(), stage);
                     }
@@ -634,8 +805,14 @@ public class InterviewStreamService {
             if (cancelledSessions.remove(sessionId)) {
                 // 客户端断开主动取消：不算异常，不再回推 error
                 log.info("session={} 上游 AI 流已按断连取消", sessionId);
+                if (userMessageId != null) {
+                    markUserMessage(userMessageId, DISPATCH_PENDING);
+                }
             } else {
                 log.error("session={} SSE 流消费中断", sessionId, e);
+                if (userMessageId != null) {
+                    markUserMessage(userMessageId, DISPATCH_PENDING);
+                }
                 emitterManager.send(sessionId, "error",
                         Map.of("code", 50100, "message", "AI 流式响应中断"));
             }
@@ -647,7 +824,7 @@ public class InterviewStreamService {
     }
 
     private void dispatchEvent(long sessionId, String event, String dataJson,
-                                StringBuilder aiText, String stage) {
+                                StringBuilder aiText, String stage, Long userMessageId) {
         try {
             Map<String, Object> data = dataJson.isEmpty() ? Map.of()
                     : objectMapper.readValue(dataJson, new TypeReference<Map<String, Object>>() {
@@ -689,6 +866,9 @@ public class InterviewStreamService {
                         // {messageId} 形态再转发，不得泄漏 tokenIn/tokenOut
                         emitterManager.send(sessionId, "message_done",
                                 Map.of("messageId", lastAiMessageId(sessionId)));
+                    }
+                    if (userMessageId != null) {
+                        markUserMessage(userMessageId, DISPATCH_COMPLETED);
                     }
                 }
                 case "final" -> {
@@ -742,6 +922,10 @@ public class InterviewStreamService {
                             && (n.intValue() == 50100 || n.intValue() == 40000
                             || n.intValue() == 40100 || n.intValue() == 40300);
                     err.putIfAbsent("terminal", terminal);
+                    if (userMessageId != null) {
+                        markUserMessage(userMessageId,
+                                terminal ? DISPATCH_FAILED : DISPATCH_PENDING);
+                    }
                     emitterManager.send(sessionId, "error", err);
                 }
                 case "ping" -> emitterManager.send(sessionId, event, data);
@@ -762,6 +946,20 @@ public class InterviewStreamService {
             log.error("BYOK resolve 失败 userId={}: {}", userId, e.getMessage());
             throw new BizException(ErrorCode.LLM_UPSTREAM_ERROR.getCode(), "未配置可用 AI Key");
         }
+    }
+
+    /** 从上游 Feign 错误响应体提取 R.message，解析失败回退默认文案 */
+    private String upstreamMessage(FeignException e, String fallback) {
+        try {
+            JsonNode node = objectMapper.readTree(e.contentUTF8());
+            String message = node.path("message").asText(null);
+            if (message != null && !message.isBlank()) {
+                return message;
+            }
+        } catch (Exception ignored) {
+            // 非 JSON 响应体，走默认文案
+        }
+        return fallback;
     }
 
     @SuppressWarnings("unchecked")

@@ -87,7 +87,8 @@ public class QuizService {
             wrongBookService.upsertOnWrong(userId, q.getId(), null);
         }
         // 行为事件（旁路，失败不影响判分）
-        messageProducer.sendQuizBehaviorEvents(userId, q.getId(), isCorrect ? 1 : 0, isCorrect ? 100.0 : 0.0);
+        messageProducer.sendQuizBehaviorEvents(
+                userId, q.getId(), isCorrect ? 1 : 0, isCorrect ? 100.0 : 0.0, record.getId());
 
         ObjectiveSubmitVO vo = new ObjectiveSubmitVO();
         vo.setRecordId(record.getId());

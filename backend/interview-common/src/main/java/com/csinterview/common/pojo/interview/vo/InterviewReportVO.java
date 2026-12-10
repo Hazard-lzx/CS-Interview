@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 面试报告查询结果（03 文档 §4：GET /{id}/report）。
+ * 面试报告查询结果（GET /{id}/report）。
  * status：0生成中（前端轮询）/ 1完成 / 2失败。
  */
 @Data

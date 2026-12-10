@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 计划 VO（M9）：列表场景 items 为 null，详情场景携带计划项树。
+ * 计划 VO：列表场景 items 为 null，详情场景携带计划项树。
  */
 @Data
 public class StudyPlanVO {

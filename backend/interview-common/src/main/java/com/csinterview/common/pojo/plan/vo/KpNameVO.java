@@ -3,7 +3,7 @@ package com.csinterview.common.pojo.plan.vo;
 import lombok.Data;
 
 /**
- * question 服务内部接口返回的知识点名（M9，仅内网）
+ * question 服务内部接口返回的知识点名（仅内网）
  */
 @Data
 public class KpNameVO {

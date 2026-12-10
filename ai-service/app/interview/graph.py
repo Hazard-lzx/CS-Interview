@@ -1,6 +1,6 @@
-"""面试官图组装 + Redis Checkpointer 生命周期（M6）—— 04 文档 §3/§4
+"""面试官图组装 + Redis Checkpointer 生命周期
 
-与 04 文档状态图的对应：
+与状态图的对应：
 - 10 个逻辑节点全部实现；「提问→等回答」拆为 ask+wait 两类物理节点
   （interrupt 恢复时只有无 LLM 的 wait 节点重跑，见 nodes.py 模块注释）
 - next_route 逻辑节点 → 纯代码条件边 route_to_next
@@ -84,7 +84,7 @@ _saver: AsyncRedisSaver | None = None
 
 
 async def init_graph() -> bool:
-    """启动时建连 Redis 并建索引（asetup 幂等）；失败不阻塞服务（M5 接口不受影响）。
+    """启动时建连 Redis 并建索引（asetup 幂等）；失败不阻塞服务（其余接口不受影响）。
 
     返回是否成功；失败时面试接口不可用（get_graph 抛错→503），Kafka/HTTP 通道照常。
     """

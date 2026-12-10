@@ -12,6 +12,10 @@ class KeyResolveError(Exception):
     """无可用 Key / user 服务不可达"""
 
 
+class TransientInternalError(KeyResolveError):
+    """user/question 等内部服务瞬时不可达；调用方应让 Kafka 重试。"""
+
+
 def _client(timeout: float = 10.0) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         timeout=timeout,
@@ -29,7 +33,9 @@ async def resolve_key(user_id: int, usage: str = "AI_QUIZ") -> dict:
         async with _client() as client:
             resp = await client.get(url, params={"userId": user_id, "usage": usage})
     except httpx.HTTPError as e:
-        raise KeyResolveError(f"user 服务不可达: {type(e).__name__}") from e
+        raise TransientInternalError(f"user 服务不可达: {type(e).__name__}") from e
+    if resp.status_code >= 500:
+        raise TransientInternalError(f"user 服务响应异常: HTTP {resp.status_code}")
     if resp.status_code != 200:
         raise KeyResolveError(f"user 服务响应异常: HTTP {resp.status_code}")
     body = resp.json()
@@ -62,10 +68,10 @@ async def report_usage(user_id: int, key_id, token_in: int, token_out: int) -> N
 
 
 async def post_internal_report(payload: dict) -> None:
-    """报告回调 interview 服务（POST /internal/reports，m7-4）。
+    """报告回调 interview 服务（POST /internal/reports）。
 
-    非幂等安全语义：失败抛出由调用方决定（成功 status=1 / 失败 status=2 都走本通道，
-    回调本身失败仅告警——报告停留「生成中」，不无限重试）。
+    失败抛出由调用方决定（成功 status=1 / 失败 status=2 都走本通道）；
+    调用方必须让失败消息进入 Kafka 重试/DLQ，不能回调失败后提交 offset。
     """
     url = f"{settings.INTERVIEW_SERVICE_URL}/internal/reports"
     async with _client(timeout=15.0) as client:
@@ -77,10 +83,10 @@ async def post_internal_report(payload: dict) -> None:
 
 
 async def post_resume_parse_result(payload: dict) -> None:
-    """简历解析结果回调 user 服务（POST /internal/resumes/parse-result，M11）。
+    """简历解析结果回调 user 服务（POST /internal/resumes/parse-result）。
 
-    成功 status=1 / 失败 status=2 都走本通道；回调失败由调用方兜底
-    （简历停留「待解析」，用户重新上传可重触发）。
+    成功 status=1 / 失败 status=2 都走本通道；回调失败必须抛回 Kafka
+    重试/DLQ，不能记录日志后推进 offset。
     """
     url = f"{settings.USER_SERVICE_URL}/internal/resumes/parse-result"
     async with _client(timeout=15.0) as client:

@@ -5,3 +5,7 @@
 .idea/
 *.log
 Thumbs.db
+
+# 本地开发配置（含本机数据库/Redis/Nacos 地址与密码；禁止打进镜像覆盖容器环境变量）
+**/application-dev.yml
+**/application-dev.yaml

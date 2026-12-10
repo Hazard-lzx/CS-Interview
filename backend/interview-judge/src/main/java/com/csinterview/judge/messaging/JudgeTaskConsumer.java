@@ -9,6 +9,8 @@ import com.csinterview.judge.config.KafkaTopicConfig;
 import com.csinterview.judge.core.JudgeEngine;
 import com.csinterview.judge.feign.QuestionInternalClient;
 import com.csinterview.judge.mapper.JudgeTaskMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
@@ -23,11 +25,10 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
- * Kafka 消费：判题任务执行（judge.task.submit → go-judge → judge.result，M8 核心）。
+ * Kafka 消费：判题任务执行（judge.task.submit → go-judge → judge.result）。
  *
- * <p>任何异常（沙箱不可达/用例拉取失败/执行异常）→ status=3 + result=SE，
- * 照常发 judge.result（interview 回填 SE → ai-service 静态点评降级，
- * 04 文档 §7 判题 SE 语义）——消费永不抛出，位移总是提交。</p>
+ * <p>判题结果先落 judge_task，再同步发布 judge.result。发布失败时 offset
+ * 不提交；重投看到 FINISHED/FAILED 会从库中重建契约并再次发布。</p>
  */
 @Slf4j
 @Component
@@ -48,28 +49,35 @@ public class JudgeTaskConsumer {
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_JUDGE_TASK_SUBMIT)
     public void onTaskSubmit(String message, Acknowledgment ack) {
-        long taskId = -1;
+        JsonNode node;
         try {
-            JsonNode node = objectMapper.readTree(message);
-            taskId = node.path("taskId").asLong(-1);
-            if (taskId <= 0) {
-                log.error("judge.task.submit 消息非法: {}", message);
-                return;
-            }
-            execute(taskId);
-        } catch (Exception e) {
-            // 兜底：任务存在但执行链路异常 → SE（上面 execute 内部已处理大部分，这里双保险）
-            log.error("judge task {} 消费异常", taskId, e);
-            markFailed(taskId, "判题执行异常: " + e.getMessage());
-        } finally {
-            ack.acknowledge();
+            node = objectMapper.readTree(message);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("parse judge.task.submit failed", e);
         }
+        long taskId = node.path("taskId").asLong(-1);
+        if (taskId <= 0) {
+            throw new IllegalArgumentException("judge.task.submit 缺少有效 taskId");
+        }
+        execute(taskId);
+        ack.acknowledge();
     }
 
     private void execute(long taskId) {
         JudgeTask task = taskMapper.selectById(taskId);
-        if (task == null || task.getStatus() != JudgeTask.STATUS_PENDING) {
-            log.warn("judge task {} 不存在或非排队态，跳过", taskId);
+        if (task == null) {
+            log.warn("judge task {} 不存在，跳过", taskId);
+            return;
+        }
+        if (task.getStatus() == JudgeTask.STATUS_FINISHED
+                || task.getStatus() == JudgeTask.STATUS_FAILED) {
+            // 上次已落库但结果发布/offset 提交失败：从数据库重建并重发。
+            publish(task);
+            return;
+        }
+        if (task.getStatus() != JudgeTask.STATUS_PENDING
+                && task.getStatus() != JudgeTask.STATUS_JUDGING) {
+            log.warn("judge task {} 状态={}，跳过", taskId, task.getStatus());
             return;
         }
         // 1. 标记判题中
@@ -86,7 +94,15 @@ public class JudgeTaskConsumer {
                 throw new BizException(40400, "题目或用例不存在");
             }
             question = r.getData();
-        } catch (FeignException | BizException e) {
+        } catch (FeignException e) {
+            if (e.status() < 0 || e.status() >= 500) {
+                // question 服务网络/5xx 属于瞬时故障，抛回容器重试；不能永久记 SE。
+                throw new IllegalStateException("拉取题目用例时下游暂不可用", e);
+            }
+            log.error("task {} 拉取用例失败: {}", taskId, e.getMessage());
+            markFailed(taskId, "题目用例获取失败");
+            return;
+        } catch (BizException e) {
             log.error("task {} 拉取用例失败: {}", taskId, e.getMessage());
             markFailed(taskId, "题目用例获取失败");
             return;
@@ -129,8 +145,16 @@ public class JudgeTaskConsumer {
 
     private void finishAndPublish(JudgeTask task, Map<String, Object> failedCase) {
         task.setFinishedAt(LocalDateTime.now());
+        task.setFailedCase(toJson(failedCase));
         taskMapper.updateById(task);
+        publish(task);
 
+        log.info("judge task {} done: {}={}/{} {}ms {}KB",
+                task.getId(), task.getResult(), task.getPassedCases(),
+                task.getTotalCases(), task.getMaxTimeMs(), task.getMaxMemoryKb());
+    }
+
+    private void publish(JudgeTask task) {
         JudgeResultEvent event = new JudgeResultEvent();
         event.setTaskId(task.getId());
         event.setSubmissionNo(task.getSubmissionNo());
@@ -145,11 +169,30 @@ public class JudgeTaskConsumer {
         event.setMaxMemoryKb(task.getMaxMemoryKb());
         event.setCompileError(task.getCompileError());
         event.setRuntimeError(task.getRuntimeError());
-        event.setFailedCase(failedCase);
+        event.setFailedCase(fromJson(task.getFailedCase()));
         resultProducer.sendResult(event);
+    }
 
-        log.info("judge task {} done: {}={}/{} {}ms {}KB",
-                task.getId(), task.getResult(), task.getPassedCases(),
-                task.getTotalCases(), task.getMaxTimeMs(), task.getMaxMemoryKb());
+    private String toJson(Map<String, Object> value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new IllegalStateException("serialize failedCase failed, taskId=" + value, e);
+        }
+    }
+
+    private Map<String, Object> fromJson(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(value, new TypeReference<>() {
+            });
+        } catch (Exception e) {
+            throw new IllegalStateException("deserialize failedCase failed", e);
+        }
     }
 }

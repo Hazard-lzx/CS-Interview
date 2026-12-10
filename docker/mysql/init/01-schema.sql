@@ -229,15 +229,20 @@ CREATE TABLE `interview_session` (
 ) ENGINE=InnoDB COMMENT='面试会话';
 
 CREATE TABLE `interview_message` (
-  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `session_id` BIGINT UNSIGNED NOT NULL,
-  `role`       TINYINT      NOT NULL COMMENT '0 AI面试官 1 用户 2 系统(阶段切换等)',
-  `stage`      VARCHAR(32)  NOT NULL COMMENT '所属阶段',
-  `content`    MEDIUMTEXT   NOT NULL,
-  `meta`       JSON         DEFAULT NULL COMMENT '追问深度/评分快照/判题结果等',
-  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id`                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `session_id`          BIGINT UNSIGNED NOT NULL,
+  `role`                TINYINT      NOT NULL COMMENT '0 AI面试官 1 用户 2 系统(阶段切换等)',
+  `stage`               VARCHAR(32)  NOT NULL COMMENT '所属阶段',
+  `content`             MEDIUMTEXT   NOT NULL,
+  `client_request_id`   VARCHAR(64)  DEFAULT NULL COMMENT '客户端发言幂等键',
+  `dispatch_status`     VARCHAR(20)  DEFAULT NULL COMMENT 'PENDING/DISPATCHING/COMPLETED/FAILED',
+  `dispatch_started_at` DATETIME     DEFAULT NULL COMMENT '派发开始时间，用于单实例重启恢复',
+  `meta`                JSON         DEFAULT NULL COMMENT '追问深度/评分快照/判题结果等',
+  `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_session` (`session_id`, `id`)
+  UNIQUE KEY `uk_session_client_request` (`session_id`, `client_request_id`),
+  KEY `idx_session` (`session_id`, `id`),
+  KEY `idx_dispatch_recovery` (`dispatch_status`, `dispatch_started_at`)
 ) ENGINE=InnoDB COMMENT='面试消息流水';
 
 CREATE TABLE `interview_report` (
@@ -278,6 +283,7 @@ CREATE TABLE `judge_task` (
   `max_memory_kb` INT        DEFAULT NULL,
   `compile_error` TEXT       COMMENT '编译错误信息',
   `runtime_error` TEXT       COMMENT '运行错误(stderr节选)',
+    `failed_case` JSON         DEFAULT NULL COMMENT '失败用例明细，Kafka重放时复用',
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `finished_at` DATETIME     DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -318,6 +324,7 @@ CREATE TABLE `mastery_snapshot` (
 
 CREATE TABLE `behavior_event` (
   `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `event_key`   VARCHAR(128) DEFAULT NULL COMMENT 'Kafka消费幂等键',
   `user_id`     BIGINT UNSIGNED NOT NULL,
   `event_type`  VARCHAR(16)  NOT NULL COMMENT 'QUIZ/INTERVIEW/JUDGE',
   `kp_id`       BIGINT UNSIGNED DEFAULT NULL,
@@ -328,6 +335,7 @@ CREATE TABLE `behavior_event` (
   `payload`     JSON         DEFAULT NULL,
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_event_key` (`event_key`),
   KEY `idx_user_time` (`user_id`, `created_at`)
 ) ENGINE=InnoDB COMMENT='学习行为事件(Kafka消费落库)';
 

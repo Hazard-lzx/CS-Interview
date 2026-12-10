@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 简历列表/详情 VO（03 文档 §1.4）
+ * 简历列表/详情 VO
  */
 @Data
 public class ResumeVO {
@@ -13,6 +13,9 @@ public class ResumeVO {
     private Long resumeId;
 
     private String fileName;
+
+    /** 原始文件 OSS 地址（供预览/下载） */
+    private String fileUrl;
 
     /** 0待解析 1完成 2失败 */
     private Integer parseStatus;

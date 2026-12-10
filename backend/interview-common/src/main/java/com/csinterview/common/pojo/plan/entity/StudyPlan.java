@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 学习计划（M9）：LLM 生成（失败降级为规则模板），weak_kp_ids 记录生成时弱项快照。
+ * 学习计划：LLM 生成（失败降级为规则模板），weak_kp_ids 记录生成时弱项快照。
  */
 @Data
 @TableName("study_plan")

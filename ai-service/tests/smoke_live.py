@@ -1,9 +1,9 @@
-"""M6 真实冒烟脚本（DeepSeek）：中断会话续跑 + 完整面试流程
+"""真实冒烟脚本（DeepSeek）：中断会话续跑 + 完整面试流程
 
 用法：cd ai-service && python tests/smoke_live.py
 先决条件：uvicorn 已在 8000 端口运行，Redis 可达。
 
-场景（对应 04 §8 真实链路验收）：
+场景（真实链路验收）：
   会话 interview-9001 曾在 self_intro 阶段因客户端断连中断（stage=open, waiting=none）。
   1) /start 续跑 → 重跑被中断节点，流式自我介绍邀请 → wait_user
   2) 自我介绍 → 暖场评分 → 第一题

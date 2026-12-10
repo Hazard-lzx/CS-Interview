@@ -1,4 +1,4 @@
-"""InterviewState 与评分官结构化 Schema（M6）—— 04 文档 §1/§6
+"""InterviewState 与评分官结构化 Schema
 
 state 字段会被 checkpoint 持久化到 Redis，因此只放可序列化数据
 （dict/list/str/int/bool），严禁放明文 Key 或 LLM 实例。
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 
 class Critique(BaseModel):
-    """八股回答结构化评分（05 文档 P3）"""
+    """八股回答结构化评分（P3）"""
 
     score: float = Field(ge=0, le=10, description="三维综合 0-10，保留一位小数")
     dimensions: dict[str, float] = Field(default_factory=dict, description="accuracy/depth/clarity 三维 0-10")
@@ -18,6 +18,14 @@ class Critique(BaseModel):
     need_followup: bool = Field(default=False, description="score<7 且有可追问缺口时 true（路由另有规则兜底）")
     followup_question: str | None = Field(None, description="追问问题，一次只追一层")
     key_points_missed: list[str] = Field(default_factory=list, description="未覆盖的标准要点（进报告）")
+    followup_source: str | None = Field(
+        default="free",
+        description="追问来源：question_bank（题库当前题）/project_highlight（简历项目亮点）/free（自由生成）/none",
+    )
+    trigger_evidence: str | None = Field(
+        default="",
+        description="候选人本次回答中触发追问的原话片段（逐字引用），无则空字符串",
+    )
 
 
 class SelfIntroCritique(BaseModel):
@@ -28,20 +36,21 @@ class SelfIntroCritique(BaseModel):
 
 
 class CodingScore(BaseModel):
-    """编程题结构化评分（05 文档 P4 的打分子集；点评正文由提问官流式外发）"""
+    """编程题结构化评分（P4 的打分子集；点评正文由提问官流式外发）"""
 
     score: float = Field(ge=0, le=10, description="coding 维度 0-10，与八股同一标尺")
     weakness_tags: list[str] = Field(default_factory=list)
 
 
 class InterviewState(TypedDict, total=False):
-    """面试图全局状态（04 文档 §1 + M6 运行时补充字段）
+    """面试图全局状态（运行时补充字段）
 
     整型/布尔字段由节点显式覆盖（无 reducer）；messages 用 add_messages 追加合并。
     """
 
     # ---------- 会话元信息 ----------
     messages: Annotated[list, add_messages]  # 对话消息流（AI/用户）
+    processed_message_ids: list[str]  # 已恢复的客户端 requestId，用于单实例重启后判断消息是否已处理
     resume_context: dict | None  # 简历摘要 {skills, projects}（项目深挖面注入）
     session_id: str
     user_id: str
@@ -66,13 +75,13 @@ class InterviewState(TypedDict, total=False):
 
     # ---------- 算法题 ----------
     coding_question: dict | None  # 当前算法题（含 content/sampleCases/limits）
-    judge_result: dict | None  # 判题回填 {result, passedCases, ...}（M8 judge 产出）
+    judge_result: dict | None  # 判题回填 {result, passedCases, ...}（judge 服务产出）
 
     # ---------- 阶段控制 ----------
     stage: str  # open/self_intro/bagu/followup/coding/closing
     finished: bool
 
-    # ---------- M6 运行时补充 ----------
+    # ---------- 运行时补充字段 ----------
     end_requested: bool  # 用户主动结束（/end）——等待节点收到后置位，条件边跳收尾
     coding_done: bool  # 算法环节已处理（提交/跳过均置位）
     closing_question: str | None  # 收尾反问环节候选人提出的问题

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { safeRedirect } from '@/router'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
-const form = reactive({ username: 'm2tester', password: 'test123456' })
+const form = reactive({ username: '', password: '' })
 const loading = ref(false)
 
 async function onSubmit() {
@@ -18,7 +20,8 @@ async function onSubmit() {
   try {
     await auth.login(form.username, form.password)
     ElMessage.success('登录成功')
-    router.push('/')
+    // 被踢出/未登录访问业务页时，登录后回到原页面
+    router.replace(safeRedirect(route.query.redirect) || '/dashboard')
   } catch {
     /* 拦截器已提示 */
   } finally {
@@ -29,6 +32,10 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
+    <button class="page-back" type="button" title="返回首页" @click="router.push('/')">
+      ← 返回首页
+    </button>
+
     <!-- 环境光 -->
     <div class="ambient" aria-hidden="true">
       <div class="glow glow-a" />
@@ -138,6 +145,32 @@ async function onSubmit() {
   grid-template-columns: 1.1fr 1fr;
   min-height: 100vh;
   background: var(--ci-bg);
+}
+
+/* ---------- 左上返回 ---------- */
+.page-back {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ci-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ci-text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.page-back:hover {
+  color: var(--ci-text);
+  border-color: var(--ci-border-strong);
 }
 
 /* ---------- 环境光 ---------- */

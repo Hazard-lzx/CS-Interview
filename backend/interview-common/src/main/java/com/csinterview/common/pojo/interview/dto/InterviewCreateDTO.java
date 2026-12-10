@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 创建面试会话请求（03 文档 §4.1）
+ * 创建面试会话请求
  */
 @Data
 public class InterviewCreateDTO {
@@ -32,7 +32,7 @@ public class InterviewCreateDTO {
     @Max(10)
     private Integer questionCount = 5;
 
-    /** 简历驱动出题开关（M7 保留字段，一律不启用，M11 联动） */
+    /** 简历驱动出题开关（需已激活简历；无简历时降级为普通组卷） */
     private Boolean resumeEnabled = false;
 
     private ConfigDTO config = new ConfigDTO();

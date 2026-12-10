@@ -10,8 +10,8 @@ import lombok.Data;
 @Data
 public class ApiKeyUpdateDTO {
 
-    @Pattern(regexp = "deepseek|bailian|moonshot|zhipu|openai|siliconflow|custom",
-            message = "provider 仅支持 deepseek/bailian/moonshot/zhipu/openai/siliconflow/custom")
+    /** 由模型目录（llm-providers.json）动态校验 */
+    @Size(max = 32)
     private String provider;
 
     @Size(max = 64)

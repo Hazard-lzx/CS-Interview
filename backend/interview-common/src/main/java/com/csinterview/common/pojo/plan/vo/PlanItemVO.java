@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 计划项 VO（M9）
+ * 计划项 VO
  */
 @Data
 public class PlanItemVO {

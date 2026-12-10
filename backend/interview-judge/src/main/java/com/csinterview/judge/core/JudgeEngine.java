@@ -14,9 +14,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 判定引擎（M8）：编译/运行 + 逐用例判定 AC/WA/TLE/MLE/CE/RE。
+ * 判定引擎：编译/运行 + 逐用例判定 AC/WA/TLE/MLE/CE/RE。
  *
- * <p>规则（03 文档 §3 + 01 文档 §M8）：</p>
+ * <p>判定规则：</p>
  * <ul>
  *   <li>Java 先编译（失败即 CE，10s/512MB），产物经 fileId 复用，逐用例运行</li>
  *   <li>python3 / javascript 直跑逐用例运行</li>
@@ -144,7 +144,7 @@ public class JudgeEngine {
         return new CaseVerdict("AC", null, null);
     }
 
-    /** failedCase：sample 用例可示输入/期望/实际；隐藏用例仅编号（03 文档 §3） */
+    /** failedCase：sample 用例可示输入/期望/实际；隐藏用例仅编号 */
     private Map<String, Object> failedCaseOf(InternalQuestionCasesVO.CaseVO c, int caseIndex,
                                              CaseVerdict v) {
         Map<String, Object> fc = new HashMap<>();

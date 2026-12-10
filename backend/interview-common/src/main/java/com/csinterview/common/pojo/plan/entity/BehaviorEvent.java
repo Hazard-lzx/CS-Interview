@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 学习行为事件（M9）：plan 服务消费 plan.behavior.event / judge.result 落库，
+ * 学习行为事件：plan 服务消费 plan.behavior.event / judge.result 落库，
  * 是掌握度与画像聚合的可解释数据源（调参后可全量回放重算）。
  */
 @Data
@@ -18,6 +18,9 @@ public class BehaviorEvent {
 
     @TableId(type = IdType.AUTO)
     private Long id;
+
+    /** Kafka 重投幂等键；同一条业务事件只能落库一次 */
+    private String eventKey;
 
     private Long userId;
 

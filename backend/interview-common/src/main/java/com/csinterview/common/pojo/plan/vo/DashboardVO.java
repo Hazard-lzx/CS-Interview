@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * GET /api/dashboard 响应（03 文档 §5，M9）
+ * GET /api/dashboard 响应
  */
 @Data
 public class DashboardVO {

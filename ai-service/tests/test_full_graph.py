@@ -1,4 +1,4 @@
-"""mock LLM 全图集成测试（M6，04 文档 §8）
+"""mock LLM 全图集成测试
 
 覆盖：完整流程（开场→自我介绍→八股含连续追问→算法题 interrupt→判题恢复→
 收尾反问→final）、跳过路径、强制结束路径、SSE 桥接（token/stage/error 事件、
@@ -279,7 +279,7 @@ async def test_forced_end_skips_remaining():
         context.set_llm_factory(None)
 
 
-# ---------------- 评分降级路径（04 §7：评分失败不中断面试） ----------------
+# ---------------- 评分降级路径（评分失败不中断面试） ----------------
 
 @pytest.mark.asyncio
 async def test_critique_degradation():
@@ -304,6 +304,75 @@ async def test_critique_degradation():
         assert snap.values["scores"][0]["score"] == 5.0
         assert snap.values["scores"][0]["degraded"] is True
         assert snap.values["stage"] == "bagu" and snap.values["question_index"] == 2
+    finally:
+        context.set_llm_factory(None)
+
+
+# ---------------- 内容护栏：空答钳制 + 追问证据审计 ----------------
+
+@pytest.mark.asyncio
+async def test_non_answer_clamped_and_no_followup():
+    """空答即使 LLM 给 9 分，也必须钳到 1 分且不追问"""
+    factory, _, _ = make_factory(
+        ["开场。", "请自我介绍。", "第一题：讲讲 MySQL 索引。", "第二题：讲讲事务隔离级别。", "结束语。"],
+        [{"strengths_summary": "ok", "dig_point": None},
+         {"score": 9.0, "need_followup": True, "followup_question": "再说说 B+ 树？",
+          "followup_source": "question_bank", "trigger_evidence": "不会"},
+         {"score": 8.5, "need_followup": False, "followup_question": None}],
+    )
+    context.set_llm_factory(factory)
+    try:
+        graph = build_graph(InMemorySaver())
+        config = {"configurable": {"thread_id": "interview-non-answer"}}
+        await run_until_pause(graph, initial_state(thread_id="interview-non-answer"), config)
+        await run_until_pause(graph, msg("自我介绍：张三"), config)
+        await run_until_pause(graph, msg("不会"), config)
+
+        snap = await graph.aget_state(config)
+        entry = snap.values["scores"][0]
+        assert entry["score"] == 1.0
+        assert entry["nonAnswer"] is True
+        assert entry["followupSource"] == "none"
+        # 不追问，直接进入第二题
+        assert snap.values["stage"] == "bagu"
+        assert snap.values["question_index"] == 2
+        assert snap.values["followup_depth"] == 0
+
+        await run_until_pause(graph, Command(resume={"action": "end"}), config)
+        assert (await graph.aget_state(config)).values["finished"] is True
+    finally:
+        context.set_llm_factory(None)
+
+
+@pytest.mark.asyncio
+async def test_followup_evidence_not_found_is_dropped():
+    """追问自报的证据在回答里找不到 → 丢弃追问，进入下一题"""
+    factory, _, _ = make_factory(
+        ["开场。", "请自我介绍。", "第一题：讲讲 MySQL 索引。", "第二题：讲讲事务隔离级别。", "结束语。"],
+        [{"strengths_summary": "ok", "dig_point": None},
+         {"score": 5.5, "need_followup": True, "followup_question": "再说说 B+ 树？",
+          "followup_source": "free", "trigger_evidence": "你说过叶子节点是链表"},
+         {"score": 8.5, "need_followup": False, "followup_question": None}],
+    )
+    context.set_llm_factory(factory)
+    try:
+        graph = build_graph(InMemorySaver())
+        config = {"configurable": {"thread_id": "interview-followup-audit"}}
+        await run_until_pause(graph, initial_state(thread_id="interview-followup-audit"), config)
+        await run_until_pause(graph, msg("自我介绍：张三"), config)
+        await run_until_pause(graph, msg("索引就是 B+ 树"), config)
+
+        snap = await graph.aget_state(config)
+        entry = snap.values["scores"][0]
+        assert entry["score"] == 5.5
+        assert entry["evidenceStatus"] == "unverified"
+        assert entry["followupSource"] == "none"
+        # 追问被丢弃，直接进入第二题
+        assert snap.values["stage"] == "bagu"
+        assert snap.values["question_index"] == 2
+
+        await run_until_pause(graph, Command(resume={"action": "end"}), config)
+        assert (await graph.aget_state(config)).values["finished"] is True
     finally:
         context.set_llm_factory(None)
 

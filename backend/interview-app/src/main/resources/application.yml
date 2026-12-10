@@ -20,10 +20,6 @@ spring:
       host: ${REDIS_HOST}
       port: 6379
       password: ${REDIS_PASSWORD}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR}
   # Kafka：生产（ai.resume.parse / ai.quiz.evaluate / ai.report.generate / plan.behavior.event）
   # + 消费（ai.quiz.result / judge.result / plan.behavior.event）。
   # producer 同步等待发送结果（5s 快速失败）；consumer 位移在业务落库成功后手动提交
@@ -68,9 +64,9 @@ byok:
   # 可选：外部模型目录；配置后按文件修改时间热加载，留空用 classpath:llm-providers.json
   catalog-path: ${LLM_CATALOG_PATH:}
 
-# ai-service 内网直连（不经网关、不经 Nacos，X-Internal-Token 鉴权）
+# ai-service 内网直连（容器内使用 Docker Compose 服务名，X-Internal-Token 鉴权）
 ai-service:
-  base-url: ${AI_SERVICE_URL}
+  base-url: ${AI_SERVICE_URL:http://127.0.0.1:8000}
   # 非流式接口（/state、key 连通测试）读超时
   read-timeout: 30s
   # 周计划生成（LLM 生成 4 周计划较慢）单独放宽，超时兜底后走规则降级
@@ -88,11 +84,18 @@ oss:
 resume:
   max-size-mb: 10
 
-# 判题提交调 judge 独立服务（/api/judge/submissions）。留空走 Nacos 服务发现，
-# 本机联调可显式指定 http://127.0.0.1:8082
+# 判题提交调 judge 独立服务（/api/judge/submissions）。
+# 容器内使用 Docker Compose 服务名，本机开发默认直连回环地址。
 judge:
   service:
-    url: ${JUDGE_SERVICE_URL:}
+    url: ${JUDGE_SERVICE_URL:http://127.0.0.1:8082}
+
+# 单实例用户发言恢复：扫描已落库但未完成派发的消息。
+# 通过 AI checkpoint 中的 requestId 区分“尚未处理”和“已处理但状态未回写”。
+interview:
+  message-recovery:
+    initial-delay-ms: 15000
+    interval-ms: 60000
 
 question:
   es:

@@ -1,5 +1,6 @@
 package com.csinterview.user.controller;
 
+import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.pojo.user.dto.LoginDTO;
 import com.csinterview.common.pojo.user.dto.LogoutDTO;
 import com.csinterview.common.pojo.user.dto.RefreshDTO;
@@ -17,7 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 认证接口（网关白名单，无需 access token）
+ * 认证接口。
+ *
+ * <p>register/login/refresh 在网关白名单（无需 access token）；
+ * logout 需登录态——网关校验并透传 Authorization，服务端据此拉黑
+ * access token（body 中的 refreshToken 可选一并拉黑）。</p>
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -33,8 +38,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public R<TokenVO> login(@Valid @RequestBody LoginDTO dto) {
-        return R.ok(authService.login(dto));
+    public R<TokenVO> login(@Valid @RequestBody LoginDTO dto,
+                            @RequestHeader(value = CommonConstants.HEADER_CLIENT_IP, required = false) String clientIp) {
+        return R.ok(authService.login(dto, clientIp));
     }
 
     /** 刷新双 Token（旧 refresh 拉黑轮换） */

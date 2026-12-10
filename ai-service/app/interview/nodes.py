@@ -1,9 +1,9 @@
-"""LangGraph 面试官图节点与纯代码路由（M6）—— 04 文档 §2 节点清单实现
+"""LangGraph 面试官图节点与纯代码路由
 
 设计要点：
 - 「提问 → 等回答」拆成 ask 节点 + wait 节点：interrupt() 恢复时节点整体重跑，
   拆分后重跑的只有不含 LLM 调用的 wait 节点，避免 ask 重复调 LLM / 重复吐 token。
-- 路由全部是确定性 Python（04 §2 设计原则）：route_after_wait / route_after_critique /
+- 路由全部是确定性 Python：route_after_wait / route_after_critique /
   route_to_next / route_after_code，LLM 节点只做「表达」与「评估」。
 - 评分官经 tags=critique 隔离不外发；critique_code 的点评正文例外地由提问官
   标签流式输出（04 节点表：critique_code 流式点评后进入 next_route）。
@@ -17,7 +17,7 @@ from langchain_core.callbacks import adispatch_custom_event
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
 
-from app.interview import context, prompts
+from app.interview import context, guards, prompts
 from app.interview.state import CodingScore, Critique, SelfIntroCritique
 
 logger = logging.getLogger("ai-service.interview.nodes")
@@ -60,10 +60,24 @@ def _last_human_text(state: dict) -> str:
     return ""
 
 
+def _asked_texts(state: dict) -> list[str]:
+    """已问过的面试官发言 + 当前题目标题，供追问去重。"""
+    texts: list[str] = []
+    for m in state.get("messages") or []:
+        if getattr(m, "type", "") == "ai":
+            content = getattr(m, "content", "")
+            if isinstance(content, str) and content.strip():
+                texts.append(content)
+    current = state.get("current_question") or {}
+    if current.get("title"):
+        texts.append(str(current["title"]))
+    return texts[-12:]
+
+
 async def _stream_interviewer(state: dict, user_prompt: str) -> str:
     """提问官流式调用：P1 人设 System + 历史 + 阶段模板，返回完整文本。
 
-    超时/失败重试 1 次（04 §7）；已外发过 token 则不重试（防重复），直接抛
+    超时/失败重试 1 次；已外发过 token 则不重试（防重复），直接抛
     InterviewLLMError —— 图停在当前 checkpoint，前端「重试」重新触发即可。
     """
     llm = context.interviewer_llm()
@@ -90,7 +104,7 @@ async def _stream_interviewer(state: dict, user_prompt: str) -> str:
 
 
 async def _critique(schema, system_prompt: str, user_prompt: str):
-    """评分官结构化调用；失败降级返回 None（调用方按 04 §7 兜底，面试绝不中断）。
+    """评分官结构化调用；失败降级返回 None（调用方兜底，面试绝不中断）。
 
     with_structured_output 自带解析重试；此处再兜一层（Key 无效/超时等）。
     """
@@ -127,13 +141,22 @@ async def self_intro_ask(state: dict) -> dict:
 def wait_user(state: dict) -> dict:
     """wait：等待用户发言（自我介绍 / 八股回答 / 追问回答共用）。
 
-    resume 载荷：{"action": "message", "content": str} 或 {"action": "end"}。
+    resume 载荷：{"action": "message", "content": str, "requestId": str}
+    或 {"action": "end"}。requestId 持久化到 checkpoint，供单实例重启恢复时判重。
     """
     reply = interrupt({"reason": "message", "stage": state.get("stage")})
     if reply.get("action") == "end":
         return {"end_requested": True}
     content = (reply.get("content") or "").strip() or "（沉默）"
-    return {"messages": [HumanMessage(content)]}
+    request_id = str(reply.get("requestId") or "").strip()
+    result = {"messages": [HumanMessage(content)]}
+    if request_id:
+        processed = [
+            str(item) for item in (state.get("processed_message_ids") or [])
+            if str(item) and str(item) != request_id
+        ]
+        result["processed_message_ids"] = [*processed, request_id][-50:]
+    return result
 
 
 async def critique_self_intro(state: dict) -> dict:
@@ -152,7 +175,7 @@ async def critique_self_intro(state: dict) -> dict:
 async def bagu_ask(state: dict) -> dict:
     """bagu_ask：从预组卷队列取题，自然过渡 + 口语化转述。
 
-    出题权在 Java 侧（04 §2 设计原则）；唯一例外：interview_type=project
+    出题权在 Java 侧；唯一例外：interview_type=project
     时基于简历项目亮点由 P11 实时生成深挖问题（虚拟题目队列）。
     """
     queue = list(state.get("question_queue") or [])
@@ -193,16 +216,23 @@ async def bagu_ask(state: dict) -> dict:
 
 
 async def critique_answer(state: dict) -> dict:
-    """critique_answer：结构化评分 + 追问建议 + 弱点标签（P3），累积进 scores"""
+    """critique_answer：结构化评分 + 追问建议 + 弱点标签（P3），累积进 scores
+
+    落库前统一过内容护栏：
+    - 非作答钳到 1 分且不追问
+    - 追问证据校验/去重（evidence_not_found / duplicate 时丢弃追问）
+    """
     question = state.get("current_question") or {}
     answer = _last_human_text(state)
     system, user = prompts.render_critique(state, question, answer)
     result = await _critique(Critique, system, user)
+    non_answer = False
     if result is None:
-        # 降级（04 §7）：score=5、无追问，面试绝不因评分失败中断
+        # 降级：score=5、无追问，面试绝不因评分失败中断
         critique = {
             "score": 5.0, "dimensions": {}, "weakness_tags": [], "need_followup": False,
             "followup_question": None, "key_points_missed": [], "degraded": True,
+            "followup_source": "none", "trigger_evidence": "", "evidence_status": "none",
         }
     else:
         critique = _dump(result)
@@ -211,8 +241,33 @@ async def critique_answer(state: dict) -> dict:
         critique.setdefault("weakness_tags", [])
         critique.setdefault("key_points_missed", [])
         critique["degraded"] = False
-        # 规则兜底（04 §6）：score<7 且确有追问问题才追问
-        critique["need_followup"] = bool(critique["score"] < 7 and critique.get("followup_question"))
+        critique["score"], non_answer = guards.clamp_interview_score(critique.get("score"), answer)
+
+        audit = guards.audit_followup(
+            critique.get("followup_question"),
+            critique.get("followup_source"),
+            critique.get("trigger_evidence"),
+            answer,
+            _asked_texts(state),
+        )
+        critique["followup_question"] = audit["followup_question"] or None
+        critique["followup_source"] = audit["source"]
+        critique["evidence_status"] = audit["evidence_status"]
+        # 规则兜底：非作答不追问；score<7 且确有追问问题才追问
+        critique["need_followup"] = bool(
+            not non_answer and critique["score"] < 7 and critique["followup_question"]
+        )
+        if non_answer:
+            # 空答不追问：即使证据命中，也必须清掉追问问题（路由只看 score+question）
+            critique["followup_question"] = None
+            critique["followup_source"] = "none"
+            critique["weakness_tags"] = critique.get("weakness_tags") or ["未作答"]
+        if non_answer or audit["reason"] in {"duplicate", "evidence_not_found"}:
+            logger.info(
+                "guard session=%s non_answer=%s followup=%s evidence=%s score=%s",
+                state.get("session_id"), non_answer, audit["reason"],
+                audit["evidence_status"], critique["score"],
+            )
 
     entry = {
         "questionId": question.get("questionId"),
@@ -224,6 +279,10 @@ async def critique_answer(state: dict) -> dict:
         "keyPointsMissed": critique.get("key_points_missed") or [],
         "followupDepth": int(state.get("followup_depth") or 0),
         "degraded": bool(critique.get("degraded")),
+        "followupSource": critique.get("followup_source") or "none",
+        "triggerEvidence": critique.get("trigger_evidence") or "",
+        "evidenceStatus": critique.get("evidence_status") or "none",
+        "nonAnswer": non_answer,
     }
     return {"critique": critique, "scores": [*(state.get("scores") or []), entry]}
 
@@ -249,7 +308,7 @@ async def followup_ask(state: dict) -> dict:
 # ---------------- 节点：算法手撕环节 ----------------
 
 def _coding_payload(state: dict) -> dict:
-    """interrupt 载荷（03 文档 4.2 interrupt 事件结构）"""
+    """interrupt 载荷（interrupt 事件结构）"""
     cq = state.get("coding_question") or {}
     return {
         "reason": "coding",
@@ -329,8 +388,8 @@ async def critique_code(state: dict) -> dict:
 
     P4 拆两步实现（结构化输出无法同时流式）：点评正文由提问官标签流式外发；
     score/weakness_tags 再走一次 critique 标签的小型结构化调用。
-    judgeResult 中应含 code/language 字段（M7 interview-service 组装）；缺失则仅
-    依据判题结果点评（对应沙箱 SE 场景，04 §7）。
+    judgeResult 中应含 code/language 字段（由 interview-service 组装）；缺失则仅
+    依据判题结果点评（对应沙箱 SE 场景）。
     """
     cq = state.get("coding_question") or {}
     jr = state.get("judge_result") or {}
@@ -350,6 +409,7 @@ async def critique_code(state: dict) -> dict:
     else:
         d = _dump(result)
         score, weakness_tags = d.get("score", 5.0), d.get("weakness_tags") or []
+    score = guards.clamp_coding_score(score, jr)
 
     entry = {
         "questionId": cq.get("questionId"),
@@ -358,6 +418,7 @@ async def critique_code(state: dict) -> dict:
         "score": score,
         "weaknessTags": weakness_tags,
         "degraded": result is None,
+        "judgeVerdict": str(jr.get("result") or jr.get("status") or ""),
     }
     return {"messages": [AIMessage(text)], "scores": [*(state.get("scores") or []), entry]}
 
@@ -399,7 +460,7 @@ async def closing_answer(state: dict) -> dict:
     return {"messages": [AIMessage(t) for t in texts if t], "finished": True, "stage": "closing"}
 
 
-# ---------------- 纯代码路由（04 §2/§6，表驱动测试覆盖） ----------------
+# ---------------- 纯代码路由（表驱动测试覆盖） ----------------
 
 def route_to_next(state: dict) -> str:
     """next_route 路由：还有八股题 → bagu_ask；到算法题 → coding_ask；题目用尽 → 收尾"""

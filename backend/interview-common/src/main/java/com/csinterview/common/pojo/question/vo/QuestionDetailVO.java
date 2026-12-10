@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 题目公开详情（03 文档 §2.1：GET /api/questions/{id}）。
+ * 题目公开详情（GET /api/questions/{id}）。
  *
  * <p>刷题作答用：选择题只下发选项不含 isCorrect（判分在服务端，
  * 答案与解析由提交接口回显）；算法题含示例用例，隐藏用例不下发。</p>
@@ -39,6 +39,9 @@ public class QuestionDetailVO {
     private Integer memoryLimitKb;
 
     private List<String> kpNames;
+
+    /** 知识点 ID，与 kpNames 同序 */
+    private List<Long> kpIds;
 
     /** 仅选择题：不含 isCorrect */
     private List<OptionVO> options;

@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 面试会话（M7）
+ * 面试会话
  */
 @Data
 @TableName("interview_session")
@@ -34,7 +34,7 @@ public class InterviewSession {
     /** 扩展配置 JSON 字符串（codingEnabled/followupMax/preselectedQuestions 组卷结果等） */
     private String config;
 
-    /** 关联简历（M7 不启用，恒 null） */
+    /** 关联简历 ID（简历驱动出题时写入，否则 null） */
     private Long resumeId;
 
     /** LangGraph thread_id，固定 interview-{id}（checkpointer 恢复凭证） */

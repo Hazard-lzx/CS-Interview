@@ -39,6 +39,9 @@
   --ci-shadow: 0 1px 2px rgba(16, 40, 30, 0.04), 0 6px 20px rgba(16, 40, 30, 0.06);
   --ci-shadow-lg: 0 2px 4px rgba(16, 40, 30, 0.04), 0 16px 48px rgba(16, 40, 30, 0.1);
   --ci-glow: 0 4px 16px rgba(0, 168, 112, 0.25);
+
+  /* 页面内容最大宽度（全屏下避免左右留白过大） */
+  --ci-page-max: 1680px;
 }
 
 /* ---------- Element Plus 变量覆盖 ---------- */
@@ -134,8 +137,8 @@ body {
 
 /* ---------- Element Plus 细节打磨 ---------- */
 
-/* 主按钮：生机绿实底 + 柔和投影 + 轻按压感 */
-.el-button--primary {
+/* 主按钮：生机绿实底 + 柔和投影 + 轻按压感（link/text 变体不参与实底样式） */
+.el-button--primary:not(.is-link):not(.is-text) {
   --el-button-bg-color: #00a870;
   --el-button-border-color: #00a870;
   --el-button-hover-bg-color: #009867;
@@ -145,35 +148,79 @@ body {
   box-shadow: 0 2px 0 #00845a, 0 6px 16px rgba(0, 168, 112, 0.28);
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.el-button--primary:hover,
-.el-button--primary:focus {
+.el-button--primary:not(.is-link):not(.is-text):hover,
+.el-button--primary:not(.is-link):not(.is-text):focus {
   background: #009867;
   border-color: #009867;
   transform: translateY(-1px);
   box-shadow: 0 3px 0 #00845a, 0 8px 20px rgba(0, 168, 112, 0.32);
 }
-.el-button--primary:active {
+.el-button--primary:not(.is-link):not(.is-text):active {
   transform: translateY(1px);
   box-shadow: 0 1px 0 #00845a, 0 3px 8px rgba(0, 168, 112, 0.2);
 }
 .el-button--primary.is-link,
 .el-button--primary.is-text {
+  background: transparent;
+  border-color: transparent;
   box-shadow: none;
   transform: none;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* 默认按钮 */
-.el-button:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text) {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--danger):not(.is-link):not(.is-text) {
   background: #ffffff;
   border: 1px solid var(--el-border-color);
   color: var(--ci-text-2);
   box-shadow: 0 1px 2px rgba(16, 40, 30, 0.04);
   transition: all 0.18s ease;
 }
-.el-button:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text):hover {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--danger):not(.is-link):not(.is-text):hover {
   color: var(--ci-primary-strong);
   border-color: rgba(0, 168, 112, 0.45);
   background: #fbfefc;
+}
+
+/* 浅蓝底按钮（收起 / 展开代码等），优先级需高于上面的默认按钮规则 */
+.el-button.soft-blue-btn:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text) {
+  background: #e0f2fe;
+  border-color: #bae0ff;
+  color: #0369a1;
+  box-shadow: none;
+}
+.el-button.soft-blue-btn:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text):hover,
+.el-button.soft-blue-btn:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text):focus {
+  background: #cfeafd;
+  border-color: #7dd3fc;
+  color: #0284c7;
+}
+
+/* 浅红 / 浅绿底按钮（重置 / 保存），透明度与项目标签的淡色底保持一致 */
+.el-button.soft-red-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: rgba(229, 72, 77, 0.08);
+  border-color: rgba(229, 72, 77, 0.22);
+  color: var(--ci-danger);
+  box-shadow: none;
+}
+.el-button.soft-red-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled):hover,
+.el-button.soft-red-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled):focus {
+  background: rgba(229, 72, 77, 0.14);
+  border-color: rgba(229, 72, 77, 0.32);
+  color: var(--ci-danger);
+}
+.el-button.soft-green-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: rgba(22, 163, 74, 0.08);
+  border-color: rgba(22, 163, 74, 0.22);
+  color: var(--ci-success);
+  box-shadow: none;
+}
+.el-button.soft-green-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled):hover,
+.el-button.soft-green-btn:not(.el-button--primary):not(.is-link):not(.is-text):not(.is-disabled):focus {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.32);
+  color: var(--ci-success);
 }
 
 /* 输入框 / 选择器 */

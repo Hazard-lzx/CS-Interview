@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.HashMap;
@@ -20,7 +21,8 @@ import java.util.Map;
 /**
  * 消费 ai.quiz.result（ai-service → question）：简答评分结果落库 + 错题本流转 + 行为事件
  *
- * <p>幂等：仅更新 score 仍为 NULL 的记录；毒丸消息（解析失败）记日志后跳过，避免无限重投。</p>
+ * <p>幂等：仅更新 score 仍为 NULL 的记录；解析/业务失败抛给容器重试，
+ * 耗尽后进入 DLT。成功后才 ack。</p>
  */
 @Slf4j
 @Component
@@ -33,36 +35,26 @@ public class QuizEvaluateResultConsumer {
     private final ObjectMapper objectMapper;
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_QUIZ_RESULT, groupId = "question-service")
+    @Transactional
     public void onResult(String payload, Acknowledgment ack) {
         QuizEvaluateResult result;
         try {
             result = objectMapper.readValue(payload, QuizEvaluateResult.class);
         } catch (Exception e) {
-            // 毒丸消息：无法解析，跳过防止无限重投
-            log.error("parse ai.quiz.result failed, skip. payload={}", payload, e);
-            ack.acknowledge();
-            return;
+            throw new IllegalArgumentException("parse ai.quiz.result failed", e);
         }
-        try {
-            handle(result);
-        } catch (Exception e) {
-            // DB 等瞬时故障：不提交位移，等待重投
-            log.error("handle ai.quiz.result failed, evaluationId={}", result.getEvaluationId(), e);
-            return;
-        }
+        handle(result);
         ack.acknowledge();
     }
 
     private void handle(QuizEvaluateResult result) {
         Long evaluationId = result.getEvaluationId();
         if (evaluationId == null) {
-            log.warn("ai.quiz.result missing evaluationId, skip: {}", result);
-            return;
+            throw new IllegalArgumentException("ai.quiz.result missing evaluationId");
         }
         QuizRecord record = quizRecordMapper.selectById(evaluationId);
         if (record == null) {
-            log.warn("quiz_record not found for evaluationId={}, skip", evaluationId);
-            return;
+            throw new IllegalStateException("quiz_record not found for evaluationId=" + evaluationId);
         }
         if (record.getScore() != null) {
             // 已处理过（消息重复投递），幂等跳过
@@ -108,7 +100,8 @@ public class QuizEvaluateResultConsumer {
             wrongBookService.eliminateOnCorrect(userId, questionId);
         }
         // 行为事件（旁路）
-        messageProducer.sendQuizBehaviorEvents(userId, questionId, isCorrect, (double) score);
+        messageProducer.sendQuizBehaviorEvents(
+                userId, questionId, isCorrect, (double) score, evaluationId);
         log.info("quiz evaluation done, evaluationId={} score={} verdict={}",
                 evaluationId, score, result.getVerdict());
     }

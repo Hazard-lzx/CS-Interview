@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import { userApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
+import type { UserVO } from '@/types'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -13,25 +17,84 @@ const active = computed(() => {
   return route.path
 })
 
-const showChrome = computed(() => route.path !== '/login')
+const showChrome = computed(() => !route.meta.blank)
 
 const menus = [
-  { path: '/', label: '工作台', icon: 'home' },
+  { path: '/dashboard', label: '工作台', icon: 'home' },
   { path: '/interviews', label: '模拟面试', icon: 'mic' },
   { path: '/practice', label: '刷题', icon: 'code' },
+  { path: '/records', label: '刷题记录', icon: 'chart' },
   { path: '/study', label: '学习中心', icon: 'book' },
-  { path: '/resume', label: '我的简历', icon: 'doc' },
-  { path: '/profile', label: '个人中心', icon: 'user' },
+  { path: '/resume', label: '简历管理', icon: 'doc' },
+  { path: '/profile', label: '模型配置', icon: 'user' },
 ]
 
-function onLogout() {
-  auth.logout()
+async function onLogout() {
+  await auth.logout()
   router.push('/login')
+}
+
+/* ---------------- 账号资料 ---------------- */
+const accountVisible = ref(false)
+const accountLoading = ref(false)
+const accountSaving = ref(false)
+const account = ref<UserVO | null>(null)
+const accountForm = reactive({ nickname: '', email: '', avatar: '' })
+
+async function openAccount() {
+  accountVisible.value = true
+  accountLoading.value = true
+  try {
+    const me = await userApi.me()
+    account.value = me
+    accountForm.nickname = me.nickname || ''
+    accountForm.email = me.email || ''
+    accountForm.avatar = me.avatar || ''
+  } catch {
+    accountVisible.value = false
+  } finally {
+    accountLoading.value = false
+  }
+}
+
+function validateAccount(): string | null {
+  if (accountForm.nickname.trim().length > 32) return '昵称最多 32 个字符'
+  const email = accountForm.email.trim()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '邮箱格式不正确'
+  if (accountForm.avatar.trim().length > 512) return '头像地址过长'
+  return null
+}
+
+async function saveAccount() {
+  const err = validateAccount()
+  if (err) {
+    ElMessage.warning(err)
+    return
+  }
+  accountSaving.value = true
+  try {
+    account.value = await userApi.updateMe({
+      nickname: accountForm.nickname.trim(),
+      email: accountForm.email.trim(),
+      avatar: accountForm.avatar.trim(),
+    })
+    ElMessage.success('账号资料已更新')
+    accountVisible.value = false
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    accountSaving.value = false
+  }
+}
+
+function fmtDate(t: string | null | undefined) {
+  return t ? t.replace('T', ' ').slice(0, 16) : '-'
 }
 </script>
 
 <template>
-  <div class="shell">
+  <el-config-provider :locale="zhCn">
+    <div class="shell">
     <!-- 环境光背景 -->
     <div class="ambient" aria-hidden="true">
       <div class="glow glow-a" />
@@ -42,7 +105,7 @@ function onLogout() {
     <template v-if="showChrome">
       <!-- 左侧边栏 -->
       <aside class="sidebar">
-        <div class="brand" @click="router.push('/')">
+        <div class="brand" @click="router.push('/dashboard')">
           <span class="logo-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
               <path
@@ -103,6 +166,15 @@ function onLogout() {
                 />
                 <path d="M4 19a2 2 0 0 1 2-2h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
               </template>
+              <template v-else-if="m.icon === 'chart'">
+                <path
+                  d="M4 20v-9M10 20V4M16 20v-6M22 20H2"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </template>
               <template v-else-if="m.icon === 'doc'">
                 <path
                   d="M6 3h8l4 4v14H6V3z"
@@ -123,10 +195,18 @@ function onLogout() {
         </nav>
 
         <div class="sidebar-foot">
-          <div v-if="auth.username" class="user-chip">
+          <div
+            v-if="auth.username"
+            class="user-chip"
+            role="button"
+            tabindex="0"
+            title="查看账号资料"
+            @click="openAccount"
+            @keydown.enter.prevent="openAccount"
+          >
             <span class="avatar-dot">{{ auth.username.slice(0, 1).toUpperCase() }}</span>
             <span class="username">{{ auth.username }}</span>
-            <button class="logout" title="退出登录" @click="onLogout">
+            <button class="logout" title="退出登录" @click.stop="onLogout">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
                 <path
                   d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"
@@ -145,7 +225,67 @@ function onLogout() {
     <main class="main" :class="{ 'with-sidebar': showChrome }">
       <router-view />
     </main>
-  </div>
+
+    <!-- 账号资料 -->
+    <el-dialog v-model="accountVisible" title="账号资料" width="480px">
+      <div v-loading="accountLoading" class="account-body">
+        <div class="account-head">
+          <img
+            v-if="account?.avatar"
+            :src="account.avatar"
+            class="account-avatar"
+            alt="用户头像"
+          />
+          <span v-else class="account-avatar account-avatar-fallback">
+            {{ (account?.nickname || account?.username || auth.username || '?').slice(0, 1).toUpperCase() }}
+          </span>
+          <div class="account-info">
+            <div class="account-name">
+              {{ account?.nickname || account?.username || auth.username }}
+            </div>
+            <div class="account-sub">
+              @{{ account?.username || auth.username }}
+              · {{ account?.role === 1 ? '管理员' : '学生' }}
+            </div>
+          </div>
+        </div>
+        <el-form label-width="80px">
+          <el-form-item label="昵称">
+            <el-input
+              v-model="accountForm.nickname"
+              maxlength="32"
+              show-word-limit
+              placeholder="设置昵称"
+            />
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input v-model="accountForm.email" maxlength="128" placeholder="name@example.com" />
+          </el-form-item>
+          <el-form-item label="头像地址">
+            <el-input
+              v-model="accountForm.avatar"
+              maxlength="512"
+              placeholder="https://...（可选）"
+            />
+          </el-form-item>
+          <el-form-item label="注册时间">
+            <span class="account-muted">{{ fmtDate(account?.createdAt) }}</span>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <el-button @click="accountVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="accountSaving"
+          :disabled="accountLoading"
+          @click="saveAccount"
+          >保存</el-button
+        >
+      </template>
+    </el-dialog>
+    </div>
+  </el-config-provider>
 </template>
 
 <style scoped>
@@ -288,6 +428,13 @@ function onLogout() {
   padding: 6px 8px;
   border-radius: 12px;
   background: var(--ci-bg-soft);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.user-chip:hover,
+.user-chip:focus-visible {
+  background: var(--ci-surface-3);
+  outline: none;
 }
 .avatar-dot {
   display: grid;
@@ -335,6 +482,54 @@ function onLogout() {
   flex: 1;
   min-width: 0;
   padding: 0;
+}
+
+/* ---------- 账号资料 ---------- */
+.account-body {
+  min-height: 180px;
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ci-border);
+}
+.account-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.account-avatar-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--ci-gradient);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+}
+.account-info {
+  min-width: 0;
+}
+.account-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ci-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ci-text-3);
+}
+.account-muted {
+  font-size: 13px;
+  color: var(--ci-text-3);
 }
 
 @media (max-width: 960px) {

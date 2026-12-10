@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * M1 链路验收探针：验证网关转发与 X-User-Id / X-Trace-Id 透传
+ * 链路验收探针：验证网关转发与 X-User-Id / X-Trace-Id 透传
  */
 @RestController
 @RequestMapping("/api/judge")

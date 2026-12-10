@@ -1,15 +1,19 @@
 # =====================================================================
-# CS Interview 全家桶编排（M1 中间件 + M10 应用服务）
+# CS Interview 全家桶编排（中间件 + 应用服务）
 # 两种用法：
-#   1) 本地开发：只起中间件 —— docker compose up -d mysql redis es es-init kafka nacos go-judge
+#   1) 本地开发：只起中间件 —— docker compose up -d mysql redis es es-init kafka go-judge
 #   2) 从零一键起：全套 —— docker compose up -d （陌生机器按 README 走）
-# 注意：Java 服务镜像通过 docker/java-service.Dockerfile 统一构建（ARG SERVICE）
+# 注意：Java 服务镜像通过 docker/java-service.Dockerfile 统一构建（ARG SERVICE：
+#   gateway / app / judge）
 # =====================================================================
 name: csinterview
 
 # 应用服务共享环境变量（与各服务 application.yml 的 ${ENV:default} 占位一一对应）
 x-shared-env: &shared-env
   TZ: Asia/Shanghai
+  # 容器内统一使用 prod profile：application-dev.yml 已被 .dockerignore 排除，
+  # 全部配置由下面环境变量注入（避免本地 dev 配置覆盖容器配置）
+  SPRING_PROFILES_ACTIVE: prod
   MYSQL_HOST: mysql
   MYSQL_PORT: "3306"
   MYSQL_DB: cs_interview
@@ -18,7 +22,6 @@ x-shared-env: &shared-env
   # 与各模块 application.yml 的 ${MYSQL_URL}/${MYSQL_USERNAME} 裸占位符对齐（compose 端先完成拼接）
   MYSQL_URL: jdbc:mysql://${MYSQL_HOST:-mysql}:${MYSQL_PORT:-3306}/${MYSQL_DB:-cs_interview}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
   MYSQL_USERNAME: ${MYSQL_USER:-root}
-  NACOS_ADDR: nacos:8848
   KAFKA_ADDR: kafka:9092
   REDIS_HOST: redis
   REDIS_PORT: "6379"
@@ -28,11 +31,11 @@ x-shared-env: &shared-env
   ES_URIS: http://es:9200
   ES_USERNAME: elastic
   ES_PASSWORD: ${ES_PASSWORD:-}
+  # 服务间共享密钥（Java 服务与 ai-service 双向 X-Internal-Token 共用同一个变量）
   INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token-change-me}
-  AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token-change-me}
   JWT_SECRET: ${JWT_SECRET:-cs-interview-dev-only-secret-change-me-0123456789abcdef}
   BYOK_AES_KEY: ${BYOK_AES_KEY:-3031323334353637383961626364656630313233343536373839616263646566}
-  # M11 简历文件存储（阿里云 OSS，无默认值——不配置则简历上传功能不可用）
+  # 简历文件存储（阿里云 OSS，无默认值——不配置则简历上传功能不可用）
   OSS_ENDPOINT: ${OSS_ENDPOINT:-}
   OSS_ACCESS_KEY_ID: ${OSS_ACCESS_KEY_ID:-}
   OSS_ACCESS_KEY_SECRET: ${OSS_ACCESS_KEY_SECRET:-}
@@ -48,8 +51,6 @@ x-java-service: &java-service
     mysql:
       condition: service_healthy
     redis:
-      condition: service_healthy
-    nacos:
       condition: service_healthy
     kafka:
       condition: service_healthy
@@ -72,7 +73,7 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      # 首次初始化自动执行全量 DDL（docs/02-数据库设计.md）
+      # 首次初始化自动执行全量 DDL
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
@@ -161,29 +162,7 @@ services:
       retries: 10
       start_period: 30s
 
-  # ---------------- Nacos 2.3（8848 控制台 / 9848 gRPC）----------------
-  nacos:
-    image: nacos/nacos-server:v2.3.2
-    container_name: csi-nacos
-    restart: unless-stopped
-    environment:
-      MODE: standalone
-      NACOS_AUTH_ENABLE: "false"
-      JVM_XMS: 256m
-      JVM_XMX: 256m
-      JVM_XMN: 128m
-    ports:
-      - "8848:8848"
-      # Spring Cloud Alibaba 客户端 gRPC 通道（8848+1000），宿主机服务注册必须映射
-      - "9848:9848"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8848/nacos/v1/console/health/readiness || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-
-  # ---------------- go-judge 判题沙箱（5050，M8）----------------
+  # ---------------- go-judge 判题沙箱（5050）----------------
   # criyle/executorserver + JDK17/Python3/Node（见 go-judge/Dockerfile）
   # privileged：沙箱 seccomp/mount 隔离必需；内存 768m 防挤占其他中间件
   go-judge:
@@ -207,7 +186,7 @@ services:
       start_period: 20s
 
   # ============================================================
-  # 以下为 M10 全家桶：应用服务（仅 compose 全套启动时构建）
+  # 以下为应用服务（仅 compose 全套启动时构建）
   # ============================================================
 
   # ---------------- 网关（8080，唯一对外 API 入口）----------------
@@ -219,60 +198,40 @@ services:
       args:
         SERVICE: gateway
     container_name: csi-gateway
+    environment:
+      <<: *shared-env
+      APP_SERVICE_URL: http://interview-app:8081
+      JUDGE_SERVICE_URL: http://interview-judge:8082
     ports:
       - "8080:8080"
 
-  # ---------------- user 服务（8081，认证/用户/BYOK）----------------
-  interview-user:
+  # ---------------- 业务单体（8081：user+question+interview+plan 四域合并）----------------
+  interview-app:
     <<: *java-service
+    # 单实例架构约束：SSE Emitter、会话串行队列、AI 流取消均保存在进程内。
+    # 禁止对 interview-app 使用 --scale 或水平自动扩缩容。
     build:
       context: ../backend
       dockerfile: ../docker/java-service.Dockerfile
       args:
-        SERVICE: user
-    container_name: csi-user
+        SERVICE: app
+    container_name: csi-app
+    stop_grace_period: 10s
     environment:
       <<: *shared-env
       AI_SERVICE_URL: http://ai-service:8000
-
-  # ---------------- question 服务（8082，题库/刷题/知识点）----------------
-  interview-question:
-    <<: *java-service
-    build:
-      context: ../backend
-      dockerfile: ../docker/java-service.Dockerfile
-      args:
-        SERVICE: question
-    container_name: csi-question
+      JUDGE_SERVICE_URL: http://interview-judge:8082
     depends_on:
       mysql:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      nacos:
         condition: service_healthy
       kafka:
         condition: service_healthy
       es:
         condition: service_healthy
 
-  # ---------------- interview 服务（8083，会话/SSE/报告）----------------
-  interview-interview:
-    <<: *java-service
-    build:
-      context: ../backend
-      dockerfile: ../docker/java-service.Dockerfile
-      args:
-        SERVICE: interview
-    container_name: csi-interview
-    environment:
-      <<: *shared-env
-      QUESTION_SERVICE_URL: http://interview-question:8082
-      JUDGE_SERVICE_URL: http://interview-judge:8084
-      USER_SERVICE_URL: http://interview-user:8081
-      AI_SERVICE_URL: http://ai-service:8000
-
-  # ---------------- judge 服务（8084，判题编排）----------------
+  # ---------------- judge 服务（8082，判题编排）----------------
   interview-judge:
     <<: *java-service
     build:
@@ -283,32 +242,17 @@ services:
     container_name: csi-judge
     environment:
       <<: *shared-env
+      APP_SERVICE_URL: http://interview-app:8081
       GOJUDGE_ADDR: http://go-judge:5050
     depends_on:
       mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
-      nacos:
-        condition: service_healthy
       kafka:
         condition: service_healthy
       go-judge:
         condition: service_healthy
-
-  # ---------------- plan 服务（8085，掌握度/画像/周计划）----------------
-  interview-plan:
-    <<: *java-service
-    build:
-      context: ../backend
-      dockerfile: ../docker/java-service.Dockerfile
-      args:
-        SERVICE: plan
-    container_name: csi-plan
-    environment:
-      <<: *shared-env
-      QUESTION_SERVICE_URL: http://interview-question:8082
-      AI_SERVICE_URL: http://ai-service:8000
 
   # ---------------- ai-service（8000，FastAPI + LangGraph）----------------
   ai-service:
@@ -319,19 +263,16 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
-      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token-change-me}
       KAFKA_ADDR: kafka:9092
       REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
-      USER_SERVICE_URL: http://interview-user:8081
-      INTERVIEW_SERVICE_URL: http://interview-interview:8083
+      USER_SERVICE_URL: http://interview-app:8081
+      INTERVIEW_SERVICE_URL: http://interview-app:8081
     depends_on:
       redis:
         condition: service_healthy
       kafka:
         condition: service_healthy
-      interview-user:
-        condition: service_started
-      interview-interview:
+      interview-app:
         condition: service_started
 
   # ---------------- 前端（Nginx 托管 + 反代网关，宿主机 8088）----------------

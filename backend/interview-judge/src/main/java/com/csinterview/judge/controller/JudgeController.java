@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 判题 API（docs/03-接口契约.md §3：提交 / 轮询 / 分页，M8）
+ * 判题 API（提交 / 轮询 / 分页）
  */
 @RestController
 @RequestMapping("/api/judge/submissions")

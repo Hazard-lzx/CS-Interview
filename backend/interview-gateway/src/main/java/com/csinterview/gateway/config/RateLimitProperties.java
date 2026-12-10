@@ -4,7 +4,7 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 限流配置（docs/01-总体设计.md §8：AI 接口 10 次/分钟/用户，普通接口 60 次/分钟）
+ * 限流配置（AI 接口 10 次/分钟/用户，普通接口 60 次/分钟）
  */
 @Data
 @ConfigurationProperties(prefix = "gateway.rate-limit")

@@ -25,6 +25,7 @@ public class BehaviorEventProducer {
 
     public void sendInterviewEvent(long userId, long sessionId, Double overallScore) {
         BehaviorEventMessage msg = BehaviorEventMessage.interview(userId, sessionId, overallScore);
+        msg.setEventKey("interview:" + sessionId);
         try {
             String payload = objectMapper.writeValueAsString(msg);
             kafkaTemplate.send("plan.behavior.event", String.valueOf(userId), payload);

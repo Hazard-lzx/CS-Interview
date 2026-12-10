@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDate;
 
 /**
- * PUT /api/profile 请求体（M9）
+ * PUT /api/profile 请求体
  */
 @Data
 public class ProfileUpdateDTO {

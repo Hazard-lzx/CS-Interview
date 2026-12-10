@@ -1,4 +1,4 @@
-"""P5 面试报告生成（M7 m7-4）—— docs/05-Prompt体系设计.md §5
+"""P5 面试报告生成
 
 Kafka 消费 ai.report.generate（interview 生产于 final 事件后）：
 1. 从自身 LangGraph Checkpointer 读该 threadId 的 state（scores 与 messages 都在
@@ -6,8 +6,8 @@ Kafka 消费 ai.report.generate（interview 生产于 final 事件后）：
 2. resolve_key(userId, AI_INTERVIEW) 拿 BYOK → P5 模板 + InterviewReport 结构化输出
 3. HTTP 回调 interview POST /internal/reports 落库 status=1；失败回调 status=2 并告警
 
-失败语义（M7 上下文包 §3.3 / §5.9）：try-catch 全包，不无限重试，毒丸跳过；
-回调本身失败仅告警——报告停留「生成中」，前端轮询提示稍后。
+失败语义：LLM/业务失败回传 status=2；回调或内部服务瞬时失败抛回
+kafka_io 重试，耗尽后进入 DLQ，不会记录日志后提交 offset。
 """
 import json
 import logging
@@ -17,8 +17,14 @@ from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app import kafka_io, settings
-from app.internal import KeyResolveError, post_internal_report, report_usage, resolve_key
-from app.interview import prompts
+from app.internal import (
+    KeyResolveError,
+    TransientInternalError,
+    post_internal_report,
+    report_usage,
+    resolve_key,
+)
+from app.interview import guards, prompts
 from app.interview.graph import get_graph
 from app.llm import get_chat_model, usage_of
 
@@ -27,7 +33,7 @@ logger = logging.getLogger("ai-service.report_generate")
 # 结构化输出四维（与 Java 侧 interview_report.dimension_scores 契约一致）
 DIMENSION_KEYS = ("basics", "depth", "coding", "expression")
 
-REPORT_MAX_TOKENS = 4096  # 05 §0 定的 2048 是按非推理模型校准；deepseek-v4-flash 输出含 reasoning token 会挤占预算导致 JSON 截断，翻倍留余量
+REPORT_MAX_TOKENS = 4096  # 2048 是按非推理模型校准；deepseek-v4-flash 输出含 reasoning token 会挤占预算导致 JSON 截断，翻倍留余量
 ANSWER_EXCERPT = 400  # 单条回答节选长度
 TRANSCRIPT_MAX_CHARS = 6000  # 对话节选总长上限（防爆 prompt）
 
@@ -44,7 +50,7 @@ def _text(m) -> str:
 
 
 def build_scores_detail(scores: list[dict]) -> str:
-    """评分明细 → P5 的 scores_detail 文本（05 §5 示例形态）"""
+    """评分明细 → P5 的 scores_detail 文本"""
     if not scores:
         return "（本场无评分记录——候选人可能未作答即结束）"
     parts = []
@@ -57,7 +63,7 @@ def build_scores_detail(scores: list[dict]) -> str:
 
 
 def build_transcript_digest(messages: list) -> str:
-    """对话节选（05 §5：首尾各1条 + 每题候选人的完整回答）"""
+    """对话节选（首尾各1条 + 每题候选人的完整回答）"""
     if not messages:
         return "（无对话记录）"
     lines: list[str] = []
@@ -181,35 +187,44 @@ async def generate_report(user_id: int, thread_id: str) -> dict:
         if token_in or token_out:
             await report_usage(user_id, key["keyId"], token_in, token_out)
 
-    return parse_report(getattr(resp, "content", "") or "")
+    report = parse_report(getattr(resp, "content", "") or "")
+    # 证据校验用完整作答，不用 P5 prompt 里的节选
+    answers = [
+        _text(m) for m in (values.get("messages") or [])
+        if getattr(m, "type", "") == "human"
+    ]
+    report, guard_stats = guards.apply_report_guards(report, answers)
+    if any(guard_stats.values()):
+        logger.info("report guards thread=%s stats=%s", thread_id, guard_stats)
+    return report
 
 
 # ---------------- Kafka handler ----------------
 
 async def handle_report_generate(req: dict) -> None:
-    """消费 ai.report.generate：生成 → 回调落库；全链路 try-catch 兜底不死循环"""
+    """消费 ai.report.generate：生成 → 回调落库；失败由 Kafka 重试/DLQ 兜底"""
     session_id = req.get("sessionId")
     user_id = req.get("userId")
     thread_id = req.get("threadId") or (f"interview-{session_id}" if session_id is not None else None)
     if session_id is None or user_id is None:
-        logger.error("ai.report.generate missing sessionId/userId, skip: %s", req)
-        return
+        raise ValueError("ai.report.generate missing sessionId/userId")
 
     try:
         report = await generate_report(user_id, thread_id)
         payload = {"sessionId": session_id, "userId": user_id, "status": 1, **report}
         logger.info("report generated, sessionId=%s overall=%s dims=%s",
                     session_id, report["overallScore"], report["dimensionScores"])
+    except TransientInternalError:
+        # 内部配置服务瞬时故障：抛回框架重试/DLQ，不生成“失败报告”把它永久吞掉。
+        raise
     except (KeyResolveError, ReportGenerateError, RuntimeError) as e:
         # RuntimeError：面试图未初始化（Redis 不可用）；其余为生成链路失败
         logger.warning("report generate failed, sessionId=%s error=%s", session_id, e)
         payload = {"sessionId": session_id, "userId": user_id, "status": 2,
                    "error": str(e)[:200]}
 
-    try:
-        await post_internal_report(payload)
-    except Exception:  # noqa: BLE001 - 回调失败仅告警，报告停留「生成中」
-        logger.exception("report callback failed, sessionId=%s (报告停留生成中)", session_id)
+    # 回调失败必须抛回 Kafka 框架；否则 offset 会前移，报告永久停留在“生成中”。
+    await post_internal_report(payload)
 
 
 kafka_io.register(settings.TOPIC_REPORT_GENERATE, handle_report_generate)

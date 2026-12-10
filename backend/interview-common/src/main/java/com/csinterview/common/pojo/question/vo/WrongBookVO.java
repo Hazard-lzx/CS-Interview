@@ -22,6 +22,11 @@ public class WrongBookVO {
 
     private Integer difficulty;
 
+    /** 知识点 ID / 名称，两者同序 */
+    private List<Long> kpIds;
+
+    private List<String> kpNames;
+
     private Integer wrongCount;
 
     /** AI 弱点标签（简答题由评分结果标注） */

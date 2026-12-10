@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
- * 判题服务（8084）：判题调度、go-judge 沙箱调用、结果判定、Kafka 生产消费
+ * 判题服务（8082）：判题调度、go-judge 沙箱调用、结果判定、Kafka 生产消费
  */
 @SpringBootApplication
 @EnableFeignClients(basePackages = "com.csinterview.judge.feign")

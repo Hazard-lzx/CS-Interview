@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 用户简历（M11）：OSS 对象 + P10 结构化解析结果
+ * 用户简历：OSS 对象 + P10 结构化解析结果
  */
 @Data
 @TableName("resume")

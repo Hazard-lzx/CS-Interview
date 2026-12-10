@@ -1,4 +1,4 @@
-// 后端契约类型（docs/03-接口契约.md §4 的 TS 镜像）
+// 后端契约类型（与后端接口定义一一对应的 TS 类型）
 
 export interface R<T> {
   code: number
@@ -50,6 +50,20 @@ export interface PageResult<T> {
   records: T[]
 }
 
+export interface InterviewStatsVO {
+  totalCount: number
+  finishedCount: number
+  activeCount: number
+  avgScore: number | null
+  dimensionAvg: Record<string, number>
+  history: {
+    sessionId: number
+    reportedAt: string | null
+    overallScore: number | null
+    dimensionScores: Record<string, number>
+  }[]
+}
+
 export interface MessageVO {
   messageId: number
   role: number // 0 AI 1 用户 2 系统
@@ -85,7 +99,15 @@ export interface CodingInterrupt {
   languages: string[]
 }
 
-/** SSE judge_update 事件载荷（M8 判题进度/结果） */
+/** SSE judge_update 事件载荷（判题进度/结果） */
+export interface JudgeFailedCase {
+  caseIndex: number
+  isSample: boolean
+  input?: string
+  expected?: string
+  actual?: string
+}
+
 export interface JudgeUpdate {
   submissionNo: string
   status: 'PENDING' | 'JUDGING' | 'FINISHED' | 'FAILED'
@@ -95,6 +117,9 @@ export interface JudgeUpdate {
   maxTimeMs?: number
   maxMemoryKb?: number
   message?: string
+  compileError?: string | null
+  runtimeError?: string | null
+  failedCase?: JudgeFailedCase | null
 }
 
 export interface InterviewReportVO {
@@ -110,7 +135,7 @@ export interface InterviewReportVO {
   createdAt: string | null
 }
 
-// ---------- M9 学习中心 ----------
+// ---------- 学习中心 ----------
 
 export interface UserProfileVO {
   id?: number
@@ -162,7 +187,7 @@ export interface StudyPlanVO {
   items: PlanItemVO[] | null
 }
 
-// ---------- M10 刷题 / 判题 / 个人中心 ----------
+// ---------- 刷题 / 判题 / 个人中心 ----------
 
 export interface QuestionListVO {
   id: number
@@ -172,6 +197,15 @@ export interface QuestionListVO {
   positionType: string
   status: number
   kpNames: string[] | null
+  kpIds: number[] | null
+}
+
+export interface KnowledgePointTreeNode {
+  id: number
+  name: string
+  description: string | null
+  sortOrder: number | null
+  children: KnowledgePointTreeNode[]
 }
 
 export interface QuestionDetailVO {
@@ -185,6 +219,7 @@ export interface QuestionDetailVO {
   timeLimitMs: number | null
   memoryLimitKb: number | null
   kpNames: string[] | null
+  kpIds: number[] | null
   options: { optionKey: string; content: string }[] | null
   sampleCases: { input: string; expectedOutput: string }[] | null
   codeMetas: Record<string, { preludeCode: string; driverCode: string; starterCode: string }> | null
@@ -211,6 +246,8 @@ export interface QuizEvaluationVO {
 
 export interface QuizRecordVO {
   id: number
+  /** 简答 AI 评分 ID，用于回看评分详情；非简答题为 null */
+  evaluationId: number | null
   questionId: number
   questionTitle: string
   type: number
@@ -235,6 +272,8 @@ export interface WrongBookVO {
   questionTitle: string
   type: number
   difficulty: number
+  kpIds: number[] | null
+  kpNames: string[] | null
   wrongCount: number
   errorTags: string[] | null
   status: number // 1待消灭 0已掌握
@@ -252,7 +291,7 @@ export interface JudgeResultVO {
   maxMemoryKb?: number
   compileError?: string
   runtimeError?: string
-  failedCase?: Record<string, unknown>
+  failedCase?: JudgeFailedCase
 }
 
 export interface UserVO {
@@ -279,6 +318,33 @@ export interface ApiKeyVO {
   createdAt: string
 }
 
+export interface LlmModelVO {
+  id: string
+  name: string
+  recommended?: boolean
+  inputPricePerM?: number
+  outputPricePerM?: number
+  tag?: string
+  aliases?: string[]
+}
+
+export interface LlmProviderVO {
+  id: string
+  name: string
+  baseUrl: string
+  docUrl?: string
+  keyHint?: string
+  keyPrefix?: string
+  models: LlmModelVO[]
+}
+
+export interface LlmCatalogVO {
+  version: number
+  updated?: string
+  note?: string
+  providers: LlmProviderVO[]
+}
+
 export interface KeyTestResultVO {
   ok: boolean
   latencyMs: number | null
@@ -292,7 +358,7 @@ export interface KeyUsageVO {
   byKey: { keyId: number; provider: string; label: string | null; callCount: number; tokenIn: number; tokenOut: number }[]
 }
 
-// ---------- M11 简历驱动 ----------
+// ---------- 简历驱动 ----------
 
 /** P10 结构化解析结果（resume.parsedContent 的 JSON 形态） */
 export interface ResumeParsedContent {
@@ -304,6 +370,8 @@ export interface ResumeParsedContent {
 export interface ResumeVO {
   resumeId: number
   fileName: string
+  /** 原始文件 OSS 地址 */
+  fileUrl: string | null
   parseStatus: number // 0待解析 1完成 2失败
   isActive: number // 1当前生效
   errorMsg: string | null
