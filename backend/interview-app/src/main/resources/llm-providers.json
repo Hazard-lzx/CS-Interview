@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "updated": "2026-12-03",
+  "note": "模型与价格为参考值（人民币元/百万 token），以各平台控制台为准；修改后如配置了 LLM_CATALOG_PATH，可在不重启服务的情况下热加载。",
+  "providers": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "docUrl": "https://platform.deepseek.com/api_keys",
+      "keyHint": "在 platform.deepseek.com 创建 API Key",
+      "keyPrefix": "sk-",
+      "models": [
+        {
+          "id": "deepseek-chat",
+          "name": "DeepSeek Chat",
+          "recommended": true,
+          "inputPricePerM": 2.0,
+          "outputPricePerM": 8.0,
+          "aliases": ["deepseek-v3", "deepseek-v3.1"]
+        },
+        {
+          "id": "deepseek-reasoner",
+          "name": "DeepSeek Reasoner",
+          "inputPricePerM": 4.0,
+          "outputPricePerM": 16.0,
+          "tag": "推理",
+          "aliases": ["deepseek-r1"]
+        }
+      ]
+    },
+    {
+      "id": "bailian",
+      "name": "阿里云百炼",
+      "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "docUrl": "https://bailian.console.aliyun.com/?apiKey=1#/api-key",
+      "keyHint": "在阿里云百炼控制台创建 API Key（DASHSCOPE_API_KEY）",
+      "keyPrefix": "sk-",
+      "models": [
+        {
+          "id": "qwen-plus",
+          "name": "Qwen Plus",
+          "recommended": true,
+          "inputPricePerM": 0.8,
+          "outputPricePerM": 2.0,
+          "aliases": ["qwen-plus-latest"]
+        },
+        {
+          "id": "qwen-max",
+          "name": "Qwen Max",
+          "inputPricePerM": 2.4,
+          "outputPricePerM": 9.6,
+          "aliases": ["qwen-max-latest"]
+        },
+        {
+          "id": "qwen4-max",
+          "name": "Qwen4 Max",
+          "aliases": ["qwen-4-max"]
+        },
+        {
+          "id": "qwen-turbo",
+          "name": "Qwen Turbo",
+          "inputPricePerM": 0.3,
+          "outputPricePerM": 0.6
+        }
+      ]
+    },
+    {
+      "id": "moonshot",
+      "name": "Moonshot AI",
+      "baseUrl": "https://api.moonshot.cn/v1",
+      "docUrl": "https://platform.moonshot.cn/console/api-keys",
+      "keyHint": "在 platform.moonshot.cn 创建 API Key",
+      "keyPrefix": "sk-",
+      "models": [
+        {
+          "id": "moonshot-v1-8k",
+          "name": "Moonshot v1 8K",
+          "recommended": true,
+          "inputPricePerM": 12.0,
+          "outputPricePerM": 12.0,
+          "aliases": ["moonshot-v1-8k-latest"]
+        },
+        {
+          "id": "moonshot-v1-32k",
+          "name": "Moonshot v1 32K",
+          "inputPricePerM": 24.0,
+          "outputPricePerM": 24.0
+        }
+      ]
+    },
+    {
+      "id": "zhipu",
+      "name": "智谱 GLM",
+      "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+      "docUrl": "https://open.bigmodel.cn/usercenter/apikeys",
+      "keyHint": "在 open.bigmodel.cn 创建 API Key",
+      "models": [
+        {
+          "id": "glm-4-flash",
+          "name": "GLM-4-Flash（免费）",
+          "recommended": true,
+          "inputPricePerM": 0.0,
+          "outputPricePerM": 0.0,
+          "tag": "免费",
+          "aliases": ["glm-4-flash-250414"]
+        },
+        {
+          "id": "glm-4-air",
+          "name": "GLM-4-Air",
+          "inputPricePerM": 0.5,
+          "outputPricePerM": 0.5
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "baseUrl": "https://api.openai.com/v1",
+      "docUrl": "https://platform.openai.com/api-keys",
+      "keyHint": "在 platform.openai.com 创建 API Key",
+      "keyPrefix": "sk-",
+      "models": [
+        {
+          "id": "gpt-4o-mini",
+          "name": "GPT-4o mini",
+          "recommended": true,
+          "inputPricePerM": 1.1,
+          "outputPricePerM": 4.4,
+          "aliases": ["gpt-4o-mini-2024-07-18"]
+        }
+      ]
+    },
+    {
+      "id": "siliconflow",
+      "name": "硅基流动",
+      "baseUrl": "https://api.siliconflow.cn/v1",
+      "docUrl": "https://cloud.siliconflow.cn/account/ak",
+      "keyHint": "在 cloud.siliconflow.cn 创建 API Key，可聚合调用多家开源模型",
+      "keyPrefix": "sk-",
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V3",
+          "name": "DeepSeek-V3（硅基）",
+          "recommended": true,
+          "inputPricePerM": 2.0,
+          "outputPricePerM": 8.0,
+          "aliases": ["deepseek-ai/deepseek-v3"]
+        },
+        {
+          "id": "Qwen/Qwen2.5-7B-Instruct",
+          "name": "Qwen2.5 7B Instruct（硅基）",
+          "inputPricePerM": 0.35,
+          "outputPricePerM": 0.35
+        }
+      ]
+    }
+  ]
+}

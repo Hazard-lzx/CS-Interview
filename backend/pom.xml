@@ -14,11 +14,8 @@
     <modules>
         <module>interview-common</module>
         <module>interview-gateway</module>
-        <module>interview-user</module>
-        <module>interview-question</module>
-        <module>interview-interview</module>
+        <module>interview-app</module>
         <module>interview-judge</module>
-        <module>interview-plan</module>
     </modules>
 
     <properties>
@@ -27,7 +24,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <!-- 版本定稿（docs/01-总体设计.md §2） -->
+        <!-- 版本定稿 -->
         <spring-boot.version>3.2.5</spring-boot.version>
         <spring-cloud.version>2023.0.1</spring-cloud.version>
         <spring-cloud-alibaba.version>2023.0.1.2</spring-cloud-alibaba.version>
@@ -90,7 +87,7 @@
                 <scope>runtime</scope>
             </dependency>
 
-            <!-- ORM（M2+ 使用，统一版本） -->
+            <!-- ORM（统一版本） -->
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
