@@ -51,6 +51,7 @@ class InterviewState(TypedDict, total=False):
     # ---------- 会话元信息 ----------
     messages: Annotated[list, add_messages]  # 对话消息流（AI/用户）
     processed_message_ids: list[str]  # 已恢复的客户端 requestId，用于单实例重启后判断消息是否已处理
+    duplicate_message: bool  # wait_user 收到已处理 requestId 时置位，图内 no-op 后重新等待
     resume_context: dict | None  # 简历摘要 {skills, projects}（项目深挖面注入）
     session_id: str
     user_id: str
@@ -80,6 +81,7 @@ class InterviewState(TypedDict, total=False):
     # ---------- 阶段控制 ----------
     stage: str  # open/self_intro/bagu/followup/coding/closing
     finished: bool
+    ended_at: str | None  # 面试完成时间；final 事件在状态提交后发出
 
     # ---------- 运行时补充字段 ----------
     end_requested: bool  # 用户主动结束（/end）——等待节点收到后置位，条件边跳收尾

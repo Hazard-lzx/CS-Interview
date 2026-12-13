@@ -1,18 +1,16 @@
 package com.csinterview.user.controller;
 
 import com.csinterview.common.constant.CommonConstants;
-import com.csinterview.common.exception.BizException;
 import com.csinterview.common.pojo.user.dto.ResumeParseResultDTO;
 import com.csinterview.common.pojo.user.dto.UsageRecordDTO;
 import com.csinterview.common.pojo.user.vo.KeyResolveVO;
-import com.csinterview.common.result.ErrorCode;
 import com.csinterview.common.result.R;
+import com.csinterview.common.support.InternalAuth;
 import com.csinterview.user.service.ApiKeyService;
 import com.csinterview.user.service.KeyUsageService;
 import com.csinterview.user.service.ResumeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,9 +30,7 @@ public class InternalController {
     private final ApiKeyService apiKeyService;
     private final KeyUsageService keyUsageService;
     private final ResumeService resumeService;
-
-    @Value("${internal-token}")
-    private String internalToken;
+    private final InternalAuth internalAuth;
 
     /**
      * 解析用户默认 Key（供 ai-service BYOK 四要素解析；
@@ -46,9 +42,7 @@ public class InternalController {
     public R<KeyResolveVO> resolveKey(@RequestParam Long userId,
                                       @RequestParam String usage,
                                       @RequestHeader(CommonConstants.HEADER_INTERNAL_TOKEN) String token) {
-        if (!internalToken.equals(token)) {
-            throw new BizException(ErrorCode.FORBIDDEN);
-        }
+        internalAuth.requireValid(token);
         return R.ok(apiKeyService.resolveDefault(userId));
     }
 
@@ -58,9 +52,7 @@ public class InternalController {
     @PostMapping("/keys/usage-record")
     public R<Void> recordUsage(@Valid @RequestBody UsageRecordDTO dto,
                                @RequestHeader(CommonConstants.HEADER_INTERNAL_TOKEN) String token) {
-        if (!internalToken.equals(token)) {
-            throw new BizException(ErrorCode.FORBIDDEN);
-        }
+        internalAuth.requireValid(token);
         keyUsageService.recordWithFallback(dto.getUserId(), dto.getKeyId(),
                 dto.getCallCount(), dto.getTokenIn(), dto.getTokenOut());
         return R.ok();
@@ -72,9 +64,7 @@ public class InternalController {
     @PostMapping("/resumes/parse-result")
     public R<Void> applyParseResult(@Valid @RequestBody ResumeParseResultDTO dto,
                                     @RequestHeader(CommonConstants.HEADER_INTERNAL_TOKEN) String token) {
-        if (!internalToken.equals(token)) {
-            throw new BizException(ErrorCode.FORBIDDEN);
-        }
+        internalAuth.requireValid(token);
         resumeService.applyParseResult(dto);
         return R.ok();
     }

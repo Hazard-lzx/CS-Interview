@@ -27,6 +27,20 @@ const DIM_NAMES: Record<string, string> = {
   expression: '表达能力',
 }
 
+const DETAIL_DIM_NAMES: Record<string, string> = {
+  accuracy: '准确性',
+  depth: '深度',
+  clarity: '表达',
+}
+
+function dimensionSummary(dimensions?: Record<string, number>): string {
+  if (!dimensions) return '未提供维度分'
+  const parts = Object.keys(DETAIL_DIM_NAMES)
+    .filter((key) => typeof dimensions[key] === 'number')
+    .map((key) => `${DETAIL_DIM_NAMES[key]} ${Number(dimensions[key]).toFixed(1)}`)
+  return parts.join(' · ') || '未提供维度分'
+}
+
 const chartEl = ref<HTMLDivElement>()
 let chart: ReturnType<typeof echarts.init> | null = null
 
@@ -34,9 +48,11 @@ function renderRadar(report: InterviewReportVO) {
   if (!chartEl.value) return
   chart = chart || echarts.init(chartEl.value)
   const dims = report.dimensionScores || {}
+  const measuredKeys = Object.keys(DIM_NAMES).filter((key) => key in dims)
+  const keys = measuredKeys.length ? measuredKeys : Object.keys(DIM_NAMES)
   chart.setOption({
     radar: {
-      indicator: Object.keys(DIM_NAMES).map((k) => ({ name: DIM_NAMES[k], max: 100 })),
+      indicator: keys.map((k) => ({ name: DIM_NAMES[k], max: 100 })),
       radius: '62%',
       axisName: { color: '#52605a', fontSize: 12 },
       splitLine: { lineStyle: { color: '#e4e9e5' } },
@@ -52,7 +68,7 @@ function renderRadar(report: InterviewReportVO) {
         symbolSize: 5,
         data: [
           {
-            value: Object.keys(DIM_NAMES).map((k) => dims[k] ?? 0),
+            value: keys.map((k) => dims[k] ?? 0),
             name: '四维评分',
           },
         ],
@@ -132,6 +148,49 @@ onBeforeUnmount(() => {
         <div ref="chartEl" class="radar" data-testid="report-radar" />
       </div>
 
+      <section v-if="report.scoreBreakdown?.items?.length" class="score-audit">
+        <div class="audit-head">
+          <h4>评分依据</h4>
+          <el-tag size="small" type="success" effect="plain">逐题可复算</el-tag>
+        </div>
+        <div class="audit-formula">{{ report.scoreBreakdown.formula }}</div>
+        <p class="audit-note">
+          基于 {{ report.scoreBreakdown.questionCount }} 道有效题的逐题评分计算；追问只计该题最后一次作答。
+          编码题权重 {{ report.scoreBreakdown.weights.coding }}，其他题权重
+          {{ report.scoreBreakdown.weights.other }}。
+        </p>
+        <div class="audit-flags">
+          <span>评分规则 {{ report.scoreBreakdown.quality.rubricVersions?.join(', ') || '历史版本' }}</span>
+          <span v-if="report.scoreBreakdown.quality.modelNames?.length">
+            模型 {{ report.scoreBreakdown.quality.modelNames.join(', ') }}
+          </span>
+          <span v-if="report.scoreBreakdown.quality.nonAnswerQuestions">
+            未作答 {{ report.scoreBreakdown.quality.nonAnswerQuestions }} 题
+          </span>
+          <span v-if="report.scoreBreakdown.quality.degradedQuestions">
+            降级评分 {{ report.scoreBreakdown.quality.degradedQuestions }} 题
+          </span>
+          <span v-if="report.scoreBreakdown.quality.skippedQuestions">
+            跳过 {{ report.scoreBreakdown.quality.skippedQuestions }} 题
+          </span>
+        </div>
+        <el-table :data="report.scoreBreakdown.items" size="small" class="audit-table">
+          <el-table-column prop="title" label="评分单元" min-width="170" show-overflow-tooltip />
+          <el-table-column label="题分" width="72" align="center">
+            <template #default="{ row }">{{ row.score }} / 10</template>
+          </el-table-column>
+          <el-table-column label="维度" min-width="180">
+            <template #default="{ row }">{{ dimensionSummary(row.dimensions) }}</template>
+          </el-table-column>
+          <el-table-column label="权重" width="64" align="center">
+            <template #default="{ row }">×{{ row.weight }}</template>
+          </el-table-column>
+          <el-table-column label="贡献" width="76" align="center">
+            <template #default="{ row }">{{ row.contributionPct }}%</template>
+          </el-table-column>
+        </el-table>
+      </section>
+
       <h4>总评</h4>
       <p class="summary">{{ report.summary }}</p>
 
@@ -163,7 +222,7 @@ onBeforeUnmount(() => {
           <el-table-column prop="title" label="题目" min-width="200" show-overflow-tooltip />
           <el-table-column prop="score" label="得分" width="70" align="center">
             <template #default="{ row }">
-              <span class="q-score">{{ row.score }}</span>
+              <span class="q-score">{{ row.score }} / 10</span>
             </template>
           </el-table-column>
           <el-table-column prop="oneLineComment" label="一句话点评" min-width="260" show-overflow-tooltip />
@@ -218,6 +277,46 @@ onBeforeUnmount(() => {
 .radar {
   flex: 1;
   height: 260px;
+}
+.score-audit {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--ci-border);
+  border-radius: var(--ci-radius-sm);
+  background: var(--ci-surface-2);
+}
+.audit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.audit-head h4 {
+  margin: 0;
+}
+.audit-formula {
+  margin-top: 8px;
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--ci-primary-strong);
+  word-break: break-all;
+}
+.audit-note {
+  margin: 7px 0 9px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ci-text-3);
+}
+.audit-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--ci-text-3);
+}
+.audit-table {
+  margin-top: 4px;
 }
 h4 {
   margin: 16px 0 8px;

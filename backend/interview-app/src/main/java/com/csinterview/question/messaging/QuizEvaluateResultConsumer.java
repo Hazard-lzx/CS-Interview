@@ -2,6 +2,7 @@ package com.csinterview.question.messaging;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.csinterview.common.pojo.question.entity.QuizRecord;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.question.config.KafkaTopicConfig;
 import com.csinterview.question.event.QuizEvaluateResult;
 import com.csinterview.question.mapper.QuizRecordMapper;
@@ -13,7 +14,6 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -67,7 +67,7 @@ public class QuizEvaluateResultConsumer {
             int updated = quizRecordMapper.update(null, new LambdaUpdateWrapper<QuizRecord>()
                     .eq(QuizRecord::getId, evaluationId)
                     .isNull(QuizRecord::getScore)
-                    .set(QuizRecord::getAiFeedback, toJson(feedback)));
+                    .set(QuizRecord::getAiFeedback, JsonUtils.toJson(feedback)));
             log.warn("quiz evaluation failed, evaluationId={}, error={}, updated={}",
                     evaluationId, result.getError(), updated);
             return;
@@ -86,7 +86,7 @@ public class QuizEvaluateResultConsumer {
                 .isNull(QuizRecord::getScore)
                 .set(QuizRecord::getScore, score)
                 .set(QuizRecord::getIsCorrect, isCorrect)
-                .set(QuizRecord::getAiFeedback, toJson(feedback)));
+                .set(QuizRecord::getAiFeedback, JsonUtils.toJson(feedback)));
         if (updated == 0) {
             // 并发重复处理，另一条已落库
             return;
@@ -106,12 +106,4 @@ public class QuizEvaluateResultConsumer {
                 evaluationId, score, result.getVerdict());
     }
 
-    private String toJson(Map<String, Object> feedback) {
-        try {
-            return objectMapper.writeValueAsString(feedback);
-        } catch (Exception e) {
-            // Map 均为可序列化类型，理论不可达
-            return StringUtils.hasText(String.valueOf(feedback.get("error"))) ? "{\"error\":\"serialize_failed\"}" : "{}";
-        }
-    }
 }

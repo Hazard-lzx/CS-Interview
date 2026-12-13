@@ -13,6 +13,11 @@ import lombok.Data;
 @Data
 public class CodeSubmitDTO {
 
+    /** 客户端提交幂等键；双击/断线重试必须复用 */
+    @NotBlank(message = "requestId不能为空")
+    @Size(max = 64, message = "requestId不能超过64个字符")
+    private String requestId;
+
     /** submit / skip，缺省 submit */
     private String action;
 

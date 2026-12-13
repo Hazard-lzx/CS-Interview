@@ -1,7 +1,9 @@
 package com.csinterview.plan.service;
 
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.plan.entity.PlanItem;
 import com.csinterview.common.pojo.plan.entity.StudyPlan;
+import com.csinterview.common.pojo.plan.vo.PlanItemVO;
 import com.csinterview.plan.mapper.PlanItemMapper;
 import com.csinterview.plan.mapper.StudyPlanMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +14,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -60,5 +65,26 @@ class PlanServiceDeleteTest {
 
         verify(itemMapper, never()).delete(any());
         verify(planMapper, never()).deleteById(anyLong());
+    }
+
+    @Test
+    void checkKeepsCompletedItemCompleted() {
+        StudyPlan plan = new StudyPlan();
+        plan.setId(10L);
+        plan.setUserId(1L);
+        LocalDateTime completedAt = LocalDateTime.of(2026, 12, 11, 10, 0);
+        PlanItem item = new PlanItem();
+        item.setId(20L);
+        item.setPlanId(10L);
+        item.setStatus(1);
+        item.setCompletedAt(completedAt);
+        when(planMapper.selectById(10L)).thenReturn(plan);
+        when(itemMapper.selectById(20L)).thenReturn(item);
+
+        PlanItemVO result = planService.checkItem(1L, 10L, 20L);
+
+        assertEquals(1, result.getStatus());
+        assertEquals(completedAt, result.getCompletedAt());
+        verify(itemMapper, never()).updateById(any());
     }
 }

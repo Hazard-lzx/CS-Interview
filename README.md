@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Spring%20Boot-3.2.5-6DB33F?style=flat&logo=springboot" alt="Spring Boot">
   <img src="https://img.shields.io/badge/Java-17-ED8B00?style=flat&logo=openjdk" alt="Java">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python" alt="Python">
-  <img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi" alt="FastAPI">
+  <img src="https://img.shields.io/badge/FastAPI-%3E%3D0.111-009688?style=flat&logo=fastapi" alt="FastAPI">
   <img src="https://img.shields.io/badge/LangGraph-1.1-1C3C3C?style=flat&logo=langchain" alt="LangGraph">
   <img src="https://img.shields.io/badge/go--judge-1.13-00ADD8?style=flat&logo=go" alt="go-judge">
   <img src="https://img.shields.io/badge/Vue%203-4FC08D?style=flat&logo=vuedotjs" alt="Vue 3">
@@ -23,7 +23,20 @@
 
 后端为 **Spring Cloud 架构**：业务域合并为单体 **interview-app**（user / question / interview / plan 四个包域，按包即模块），与 **judge 判题服务**、**gateway 网关** 三个 Java 部署单元，通过 **Spring Cloud Gateway** 统一入口与鉴权、**OpenFeign + 静态 URL** 完成 interview-app 与 judge 之间的内部调用；容器内服务通过 **Docker Compose 服务名**互相访问，不使用注册中心。AI 能力独立为 **Python ai-service**（FastAPI + LangGraph 面试官 Agent，双 Agent 隔离 + 纯函数内容护栏），出题权留在 Java 侧、编排表达交给 AI 侧。所有 AI 能力基于 **BYOK（自带 API Key）**，系统不内置任何大模型 Key。
 
-除完整平台外，`ai-service` 还提供**零依赖的 AI 面试官 Demo**（`python run_demo.py`，不连 MySQL / Redis / Kafka / Java 服务），复用生产同一套 LangGraph 面试图，适合快速体验与演示。
+---
+
+## 目录
+
+- [系统架构](#系统架构)
+- [部署模型：单实例面试运行时](#部署模型单实例面试运行时)
+- [核心功能](#核心功能)
+- [技术栈](#技术栈)
+- [项目结构](#项目结构)
+- [快速启动（Docker Compose 一键起）](#快速启动docker-compose-一键起)
+- [本地开发模式（不打包镜像）](#本地开发模式不打包镜像)
+- [测试](#测试)
+- [API 概览](#api-概览)
+- [常见问题](#常见问题)
 
 ---
 
@@ -63,7 +76,7 @@
 └──────────┘ └────────┘ └────────────┘ └────┬────┘ └──────────────┘
 ┌────────────────────────────┐              │
 │  ai-service :8000 (FastAPI) │◄──Kafka─────┘
-│  LangGraph 13 节点面试官图   │
+│  LangGraph 15 节点面试官图   │
 │  双 Agent（提问官/评分官）    │
 │  内容护栏/评分/报告/周计划    │──► BYOK 任意 OpenAI 兼容大模型
 └────────────────────────────┘
@@ -71,8 +84,8 @@
 
 **关键链路：**
 - **统一入口**：前端所有请求经 Gateway（JWT 解析 → Redis 黑名单校验 → 注入 `X-User-Id / X-User-Role / X-Trace-Id` 身份头 → Redis Lua 令牌桶限流：AI 接口 10 次/分钟、普通接口 60 次/分钟），下游服务只信网关头
-- **服务间调用**：OpenFeign 使用静态 URL（Compose 内为 Docker DNS 服务名）+ `X-Internal-Token` 共享密钥；ai-service 仅内网可达
-- **面试编排链路**：interview 按弱项优先 / 简历加权组卷（出题权在 Java 侧）→ ai-service LangGraph 13 节点面试官图（开场自我介绍 → 八股问答 → 算法编程 → 收尾），提问官与评分官双 Agent 隔离，纯函数推进分数归一、评分越界、rubric 泄漏与追问证据审计 → SSE 事件透传前端（stage / token / message_done / interrupt / judge_update / final）
+- **服务间调用**：interview-app ↔ judge 使用 OpenFeign + 静态 URL（Compose 内为 Docker DNS 服务名）；app → ai-service 使用 RestClient / JDK HttpClient（SSE 强制 HTTP/1.1，规避 uvicorn h2c 问题）；内部接口统一携带 `X-Internal-Token` 共享密钥，ai-service 仅内网可达
+- **面试编排链路**：interview 按弱项优先 / 简历加权组卷（出题权在 Java 侧）→ ai-service LangGraph 15 节点面试官图（开场自我介绍 → 八股问答 → 算法编程 → 收尾；含 `wait_user / wait_code / duplicate_message` 挂起点），提问官与评分官双 Agent 隔离，纯函数推进分数归一、评分越界、rubric 泄漏与追问证据审计；报告总分/四维分/逐题分由结构化评分确定性复算并返回评分依据 → SSE 事件透传前端（stage / token / message_done / interrupt / judge_update / final）
 - **判题链路**：算法代码提交 → judge 服务 → go-judge 沙箱（题目代码三段拼接：prelude + 用户代码 + driver，隐藏用例不下发前端）→ Kafka 异步回传 → AI 面试官点评后继续面试
 - **异步 AI 链路**：简历上传 → OSS → Kafka `ai.resume.parse` → 结构化解析回调落库；面试结束 → Kafka `ai.report.generate` → 四维报告生成
 - **全链路追踪**：Gateway 生成 `X-Trace-Id` → 各服务 MDC 日志 → OpenFeign / httpx 透传
@@ -82,7 +95,23 @@
 - Python 消费端可通过 `KAFKA_CONSUMER_MAX_ATTEMPTS` / `KAFKA_RETRY_BACKOFF_SECONDS` 调整重试
 - Java 消费端统一使用 `DefaultErrorHandler + DeadLetterPublishingRecoverer`；业务失败必须抛出，禁止 `finally { ack }`
 - 判题结果先落 `judge_task`（含 `failed_case`），再同步发布 Kafka；发布失败时重投从数据库重建事件
+- 报告生成请求以 `interview_report` 为 outbox：Kafka 确认后才写 `generation_dispatched_at`，未确认记录由定时 relay 指数退避重投，应用重启后继续恢复
 - 行为事件以 `event_key` 唯一键幂等落库；消息落库与派发使用唯一键保证断线重试幂等
+- 全新部署由 `docker/mysql/init/01-schema.sql` 一次性创建完整 schema；项目不提供存量数据库升级路径
+
+**Kafka Topic 一览：**
+
+| Topic | 生产 → 消费 | 用途 |
+|-------|------------|------|
+| `ai.resume.parse` | interview-app(user) → ai-service | 简历结构化解析（技能标签 / 项目亮点 / 教育背景） |
+| `ai.report.generate` | interview-app(interview) → ai-service | 四维面试报告生成 |
+| `ai.quiz.evaluate` | interview-app(question) → ai-service | 简答题 AI 评分 |
+| `ai.quiz.result` | ai-service → interview-app(question) | 评分结果回写（前端轮询） |
+| `judge.task.submit` | interview-judge → interview-judge | 判题任务执行（服务内自产自销，消费后调 go-judge） |
+| `judge.result` | interview-judge → interview-app(interview / plan) | 判题结果回传面试点评与掌握度 |
+| `plan.behavior.event` | interview-app(question / interview) → interview-app(plan) | 刷题 / 面试 / 判题行为事件，驱动掌握度 EMA |
+
+消费组按服务隔离：`interview-app`（默认）、`interview-service`、`question-service`、`plan-service`、`judge-service`、`ai-service`（ai-service 内每个 Topic 独立 consumer task）。
 
 ## 部署模型：单实例面试运行时
 
@@ -120,7 +149,7 @@
 - 题目纠错：用户提交纠错 → 管理员按题目维度处理
 
 ### 4. 题库与知识树
-- **LeetCode 热题 100**（带难度与算法标签）、**500+ 道八股题**（后端 / 前端 / 算法 / 测试运维四大方向）
+- **LeetCode 热题 100**（带难度与算法标签）、**590 道选择 / 简答八股题**（后端 / 前端 / 算法 / 测试运维四大方向）
 - 四棵知识点树（算法 / 后端 / 前端 / 测试运维），题目关联知识点
 - Elasticsearch + ik 分词全文检索
 
@@ -140,9 +169,8 @@
 - 一键连通性测试（延迟 + token 消耗）、近 30 天按 Key / 按日用量统计
 - 平台目录接口下发预置 Base URL 与推荐模型，前端下拉即选
 
-### 8. 产品落地页与零依赖 Demo
+### 8. 产品落地页
 - `/` 产品落地页：未登录可浏览能力介绍、使用流程与评分报告示例，登录后直达工作台；登录态路由守卫 + 站内 redirect 校验
-- `ai-service` Demo：`python run_demo.py` 一键启动，浏览器内填 Key 即可完整走一遍「选岗 → 自我介绍 → 八股追问 → 代码点评 → 评估报告」，仅依赖浏览器 localStorage 与 SQLite，方便无中间件环境演示（详见 `ai-service/DEMO.md`）
 
 ---
 
@@ -153,13 +181,14 @@
 |------|------|------|
 | Spring Boot | 3.2.5 | 应用框架（父 POM 统一版本管理） |
 | Spring Cloud | 2023.0.1 | Spring Cloud Gateway / OpenFeign |
-| Spring Security + JJWT | 0.12.6 | JWT 签发与校验（access 2h / refresh 7d） |
+| Spring Security Crypto + JJWT | 0.12.6 | JWT 签发与校验（access 2h / refresh 7d）+ BCrypt 密码哈希 |
 | MyBatis-Plus | 3.5.5 | ORM / MySQL 操作 |
 | Spring Data Redis | - | 缓存 / Token 黑名单 / Lua 限流 |
-| Spring Data Elasticsearch | - | 题目全文检索（ik 分词，ES 8.13.4） |
+| Elasticsearch Java Client | - | 题目全文检索（ik 分词，ES 8.13.4；不可用时降级 MySQL） |
 | Spring Kafka | - | 异步事件（简历解析、判题回传、报告生成） |
 | MapStruct | 1.5.x | 对象映射 |
 | Alibaba OSS | - | 简历文件存储 |
+| Apache PDFBox + POI | - | 简历 PDF / DOCX 文本提取（解析前处理） |
 | JUnit 5 + Spring Boot Test | - | 幂等 / 消费者 / 掌握度等服务端单测 |
 
 ### AI 服务（Python）
@@ -171,7 +200,6 @@
 | aiokafka | 异步事件消费（解析 / 报告 / 评分） |
 | redis-py | 面试会话 checkpoint / 短期缓存 |
 | httpx | 回调 Java 内部接口（HTTP/1.1） |
-| SQLite | Demo 模式的会话与报告存储（零中间件依赖） |
 | pytest + pytest-asyncio | 护栏 / 路由 / 图执行 / Kafka 单测 |
 
 ### 前端
@@ -196,7 +224,7 @@
 | 组件 | 用途 |
 |------|------|
 | MySQL 8.0 | 业务数据（22 张表） |
-| Redis 8 | 缓存 / Token 黑名单 / 限流 / LangGraph checkpoint |
+| Redis 8 | 缓存 / Token 黑名单 / 限流 / LangGraph checkpoint（依赖内置 RediSearch/RedisJSON，必须 8.x） |
 | Elasticsearch 8.13 + ik | 题目检索 |
 | Kafka 3.7（KRaft） | 异步事件解耦 |
 | go-judge 1.13 | 判题沙箱（privileged，内存受限） |
@@ -217,49 +245,57 @@ cs-interview/
 │   │   ├── question/                     # 题库 / ES 检索 / 刷题评分 / 错题本 / 知识树 / 组卷
 │   │   ├── interview/                    # 会话 CRUD / SSE 桥接 / 组卷 / 报告 / 断线重连
 │   │   ├── plan/                         # 掌握度 EMA / 画像 / 仪表盘 / AI 周计划
-│   │   └── src/test/                     # 判题结果消费 / SSE 幂等 / 掌握度幂等 / 计划删除等单测
+│   │   └── src/test/                     # SSE 幂等 / 判题消费 / 报告 outbox / 掌握度 / 刷题判分等单测
 │   ├── interview-judge/                  # 判题 :8082（独立进程：沙箱隔离 + 独立扩缩容）
 │   │   ├── judge/                        # 判题编排 / go-judge 客户端 / Kafka 回传消费
-│   │   └── src/test/                     # 判题任务消费 / 模型目录等单测
+│   │   └── src/test/                     # 判题任务消费 / 提交编排等单测
 │   └── pom.xml
 │
 ├── ai-service/                           # Python AI 服务 :8000
 │   ├── app/
-│   │   ├── interview/                    # LangGraph 13 节点面试图（graph/nodes/state/context/prompts/guards）
-│   │   ├── demo/                         # 零依赖 Demo（独立 FastAPI 应用 + 内置题库 + SQLite）
+│   │   ├── interview/                    # LangGraph 15 节点面试图（graph/nodes/state/context/prompts/guards）
 │   │   ├── main.py                       # 生产入口路由（/health /ai/**）
-│   │   ├── llm.py                        # BYOK 四要素请求级注入（contextvar）
-│   │   ├── kafka_io.py                   # aiokafka 消费者（解析/报告/评分）
+│   │   ├── llm.py                        # BYOK 四要素请求级注入（contextvar + 客户端缓存）
+│   │   ├── internal.py                   # 回调 Java 内部接口（Key 解析 / 用量回传）
+│   │   ├── kafka_io.py                   # aiokafka 多 Topic 消费者（独立 task + 手动提交 + DLQ）
+│   │   ├── prompt_safety.py              # 不可信数据隔离 + 提示词注入特征检测
+│   │   ├── llm_output.py                 # LLM 结构化输出字段类型收敛
+│   │   ├── scoring_audit.py              # 逐题评分 → 总分 / 四维分确定性复算
 │   │   ├── report_generate.py            # P5 面试报告生成
 │   │   ├── quiz_evaluate.py              # P6 简答评分
 │   │   ├── plan_generate.py              # P8 周计划生成
 │   │   ├── resume_parse.py               # P10 简历结构化解析
-│   │   └── settings.py                   # 配置（环境变量占位）
+│   │   ├── schemas/                      # HTTP 请求契约（聊天/刷题/面试/计划）
+│   │   └── config.py                     # Pydantic 配置（本地 .env + 环境变量）
+│   ├── evaluation/                       # 评分基准（golden_set / 人工分 / run_benchmark / results）
 │   ├── scripts/gen_code_meta.py          # LeetCode 代码脚手架生成管线（LLM + 沙箱验证）
-│   ├── tests/                            # 护栏 / 路由 / 全图 / Kafka 单测（pytest）
-│   ├── run_demo.py                       # Demo 一键启动（:8090）
-│   ├── DEMO.md                           # Demo 使用说明
-│   ├── demo-shots/                       # Demo 截图
+│   ├── tests/                            # 护栏 / 路由 / 全图与生命周期 / Kafka 等 23 个测试文件
 │   └── requirements.txt
 │
 ├── frontend/                             # Vue 3 + TS 前端
-│   ├── nginx.conf                        # SSE 禁缓冲 + 30min 超时
+│   ├── nginx.conf                        # SPA 回退 + /api 反代 + SSE 禁缓冲（30min）
 │   └── src/
 │       ├── views/                        # Landing/Login/Register/Dashboard/InterviewList/
 │       │                                 # InterviewRoom/QuestionBank/Practice/QuizRecords/
 │       │                                 # Resume/StudyCenter/Profile
 │       ├── components/                   # 业务组件（报告弹窗等）
+│       ├── composables/                  # 组合式逻辑
 │       ├── stores/                       # Pinia
-│       ├── api/                          # Axios 封装
+│       ├── api/                          # Axios 封装 + 拦截器（刷新 / 登出）
+│       ├── sse.ts                        # fetch 版 SSE 客户端（Authorization + 首字节超时）
+│       ├── types.ts                      # 前端类型（会话 / 报告 / SSE 事件）
 │       ├── utils/                        # Monaco/ECharts 懒加载、代码草稿、AI 就绪判断等
 │       ├── constants/                    # 共享常量
 │       └── router/                       # 路由 + 登录守卫 + redirect 安全校验
 │
 ├── docker/                               # 容器化部署
 │   ├── docker-compose.yml                # 全家桶编排（11 个服务）
+│   ├── java-service.Dockerfile           # 三个 Java 服务统一镜像（ARG SERVICE 选模块）
+│   ├── ai-service.Dockerfile             # Python 3.11 + FastAPI 镜像
+│   ├── frontend/Dockerfile               # Node 20 构建 + Nginx 托管
 │   ├── mysql/init/                       # 建表 + 题库数据 SQL（首次启动自动执行，01~05）
 │   ├── es/                               # ES+ik 镜像 / question 索引初始化
-│   ├── go-judge/Dockerfile               # 判题沙箱镜像
+│   ├── go-judge/Dockerfile               # 判题沙箱镜像（补 JDK17 / Python3 / Node）
 │   └── .env.example                      # 环境变量模板
 │
 ├── scripts/                              # 数据生成管线
@@ -296,32 +332,19 @@ docker compose up -d --build
 docker compose ps
 
 # 4. 打开 http://localhost:8088
-#    首页为产品落地页，注册 / 登录后进入工作台
-#    也可使用内置验收账号：m2tester / test123456
+#    首页为产品落地页，注册 / 登录后进入工作台（数据库不预置账号）
+#    管理员功能（题目管理 / 纠错处理）需手动将 user.role 置 1，重新登录生效
 ```
 
 说明：
 - MySQL 首次启动自动执行 `docker/mysql/init/` 全量 DDL + 题库数据导入（01-schema / 02-knowledge-tree / 03-leetcode-hot100 / 04-quiz / 05-code-meta）；ES 由 `es-init` 一次性任务自动创建 ik 索引，无需手动执行
+- Redis 必须使用 8.x：LangGraph checkpoint（`AsyncRedisSaver`）依赖内置 RediSearch/RedisJSON 模块，7.x 官方镜像会启动失败
 - go-judge 以 privileged 运行（沙箱隔离必需），内置 JDK17 / Python3 / Node 三种语言
+- 宿主机端口：MySQL 3306 / Redis 6379 / ES 9200 / Kafka **29092**（容器内 9092）/ go-judge 5050 / 前端 8088（可用 `FRONTEND_PORT` 覆盖）
 - Java 服务通过 Docker Compose 服务名和静态 URL 互通，无需额外部署注册中心
 - 前端 Nginx 已配置 SSE 专用 location（禁缓冲 + 30 分钟超时），面试间 token 流正常打字机输出
 - AI 功能需登录后在「个人中心 → API Key 管理」添加自己的 Key 并测试通过
 - 简历功能需自配阿里云 OSS（不配置不影响其他功能），教程见下文「简历功能 OSS 配置（可选）」
-
----
-
-## AI 面试官 Demo（零依赖，可选）
-
-只想快速体验 AI 面试、不想拉起整套中间件时，可直接运行 Demo：
-
-```bash
-cd ai-service
-pip install -r requirements.txt
-python run_demo.py
-# 浏览器打开 http://127.0.0.1:8090
-```
-
-Demo 复用生产同一套 LangGraph 面试图与 SSE 协议，但不连 MySQL / Redis / Kafka / Java 服务，面试记录落本地 SQLite（`demo_interviews.db`）；模型 Key 由浏览器 localStorage 保存并随请求头传入，不落库。端口占用可用 `DEMO_PORT=8091` 覆盖。完整说明见 [ai-service/DEMO.md](ai-service/DEMO.md)。
 
 ---
 
@@ -371,9 +394,12 @@ cd docker && docker compose up -d mysql redis es es-init kafka go-judge
 
 # 2. ai-service（:8000）
 cd ai-service
+cp .env.example .env
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
-# 环境变量：INTERNAL_TOKEN / KAFKA_ADDR / REDIS_URL / USER_SERVICE_URL / INTERVIEW_SERVICE_URL（后两者均指向 interview-app）
+# 本地配置写入 .env（已 gitignore）；INTERNAL_TOKEN 必须与 Java 侧一致
+# 直连 Compose 中间件时：KAFKA_ADDR=127.0.0.1:29092，REDIS_URL 必须使用 db 0
+# 容器运行时由 docker/.env 经 Compose 注入，不读取 ai-service/.env
 
 # 3. Java 服务（IDE 或命令行，网关与 Feign 使用静态 URL 转发）
 cd backend
@@ -392,24 +418,48 @@ npm install
 npm run dev
 ```
 
-端口速查：网关 **8080**（唯一 API 入口）｜前端 5173(dev) / 8088(compose)｜ai-service 8000｜Demo 8090｜go-judge 5050。
+端口速查：网关 **8080**（唯一 API 入口）｜前端 5173(dev) / 8088(compose)｜ai-service 8000｜go-judge 5050。
 
 ---
 
 ## 测试
 
 ```bash
-# Java：服务端单测（SSE 幂等 / 判题结果消费 / 掌握度幂等 / 计划删除等）
+# Java：12 个服务端单测（SSE 幂等 / 用户发言恢复 / 判题消费 / 报告 outbox 投递 /
+# 报告落库 / 掌握度幂等 / 计划删除 / 简答评分消费 / 刷题判分 / 模型目录）
 cd backend
 mvn test
 
-# Python：护栏 / 路由 / 全图 / Kafka 消费单测
+# Python：23 个测试文件（护栏 / 路由 / 全图与生命周期 / 提示词安全 / 结构化输出 /
+# 评分审计 / Kafka 消费 / 内部回调）
 cd ai-service
 pip install pytest pytest-asyncio
 pytest tests
 ```
 
 `ai-service/tests/smoke_live.py` 为需要真实模型 Key 的联调冒烟脚本，默认不随 `pytest tests` 执行。
+
+### AI 评分质量证据
+
+- 固定基准集：`ai-service/evaluation/golden_set.json`，20 道题覆盖优秀、合格、背诵式、概念错误、空答和提示词注入。
+- 人工基准：`ai-service/evaluation/human_scores.csv`，要求两名评审独立打分，分歧大时记录仲裁分。
+- 重复一致性：同一 Prompt、规则版本和答案重复调用，输出单题标准差、`±0.5`/`±1.0` 稳定率、区间命中率与人工 MAE。
+- 可复算报告：报告总分为 `round(Σ(题目分×权重)/Σ权重×10)`，编码题权重 `1.5`、其他题 `1.0`；追问只计该题最后一次作答。前端报告展示每题权重、维度分与贡献度。
+
+```powershell
+cd ai-service
+python evaluation/run_benchmark.py --validate-only
+$env:EVAL_API_KEY="..."
+$env:EVAL_BASE_URL="https://api.deepseek.com"
+$env:EVAL_MODEL="deepseek-chat"
+python evaluation/run_benchmark.py --repeats 3
+```
+
+人工评分尚未全部填写时，报告状态为 `CALIBRATION_PENDING`；不会把“规则区间命中”冒充为“人工校准通过”。
+
+已留档一组本地 `qwen2.5:3b` 的 20 题 × 3 次实测：调用成功率 95.0%、区间命中率 40.4%、单题标准差均值 0.462、重复分差 ≤1 分比例 77.2%，因此门槛未通过。该结果用于验证评测闭环和暴露小模型缺陷，不代表用户 BYOK 模型的质量；详见 `ai-service/evaluation/results/benchmark-qwen25-3b.md`。
+
+MySQL schema 由 `docker/mysql/init/01-schema.sql` 一次性创建，其中已包含报告评分依据字段。
 
 ---
 
@@ -447,8 +497,12 @@ pytest tests
 | GET | /api/quiz/evaluation/{id} | 轮询评分结果 |
 | GET | /api/quiz/records | 刷题记录分页（按类型 / 结果） |
 | GET | /api/quiz/stats | 刷题统计 |
-| GET | /api/wrong-book | 错题本（复习打卡） |
-| POST | /api/questions/{questionId}/corrections/{correctionId}/handle | 题目纠错处理（提交侧见前端题面入口） |
+| GET | /api/wrong-book | 错题本列表 |
+| POST | /api/wrong-book/{id}/review | 错题复习打卡 |
+| POST | /api/questions/{questionId}/corrections | 提交题目纠错 |
+| GET | /api/questions/{questionId}/corrections/mine | 我的纠错记录 |
+| GET | /api/questions/{questionId}/corrections | 管理员按题目查看纠错（可按状态筛选） |
+| POST | /api/questions/{questionId}/corrections/{correctionId}/handle | 管理员处理纠错（采纳 / 驳回） |
 | GET/PUT/DELETE | /api/admin/questions/{id} | 题目管理：详情 / 编辑 / 删除 |
 | PUT | /api/admin/questions/{id}/online | 题目上架 |
 | PUT | /api/admin/questions/{id}/offline | 题目下架 |
@@ -483,6 +537,18 @@ pytest tests
 | DELETE | /api/plans/{id} | 删除计划 |
 
 > 内部接口：`/internal/**`（Key 解析、简历解析结果回调、判题用例拉取、报告落库等）仅内网可达，需 `X-Internal-Token`。
+
+---
+
+## 常见问题
+
+- **ai-service 启动报 RedisCheckpoint 相关错误**：LangGraph `AsyncRedisSaver` 需要 RediSearch/RedisJSON，请确认使用 Redis 8.x 且连接 db 0。
+- **ES 未启动 / 连不上**：题目检索自动降级 MySQL，不影响登录、刷题与面试；`es-init` 会幂等创建索引，待 ES healthy 后重建即可。
+- **AI 接口提示未配置 Key**：所有 AI 能力走 BYOK，登录后在「个人中心 → API Key 管理」添加并测试连通。
+- **简历上传失败**：先确认 `docker/.env` 四项 OSS 配置并重启 `interview-app`；未配置不影响其他功能。
+- **面试 SSE 中途断开**：前端按 1s / 2s / 4s / 8s / 15s 退避重连；已完成消息从 MySQL 回放，进行中的阶段从 Redis checkpoint 恢复。
+- **返回 429**：网关按用户维度限流（AI 接口 10 次/分钟、普通接口 60 次/分钟），按响应头 `Retry-After` 等待后重试。
+- **端口冲突**：前端对外端口用 `FRONTEND_PORT` 覆盖；中间件端口映射见 `docker/docker-compose.yml`。
 
 ---
 

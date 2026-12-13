@@ -9,6 +9,7 @@ import com.csinterview.common.pojo.user.entity.Resume;
 import com.csinterview.common.pojo.user.vo.ActiveResumeVO;
 import com.csinterview.common.pojo.user.vo.ResumeVO;
 import com.csinterview.common.result.ErrorCode;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.user.config.OssProperties;
 import com.csinterview.user.mapper.ResumeMapper;
 import com.csinterview.user.messaging.ResumeParseProducer;
@@ -113,7 +114,7 @@ public class ResumeService {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "简历尚未解析完成，无法修正");
         }
         Map<String, Object> content = parseContent(dto.getContent());
-        resume.setParsedContent(toJson(content));
+        resume.setParsedContent(JsonUtils.toJson(content));
         resumeMapper.updateById(resume);
         return toVO(resume, true);
     }
@@ -132,6 +133,11 @@ public class ResumeService {
         if (text.isBlank()) {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "无法从文件中提取文本（可能是扫描件）");
         }
+        resumeMapper.update(new LambdaUpdateWrapper<Resume>().eq(Resume::getId, resume.getId())
+                .set(Resume::getParseStatus, Resume.PARSE_PENDING)
+                .set(Resume::getErrorMsg, null));
+        resume.setParseStatus(Resume.PARSE_PENDING);
+        resume.setErrorMsg(null);
         triggerParse(resume, text);
         return toVO(resume, false);
     }
@@ -179,7 +185,7 @@ public class ResumeService {
             // UpdateWrapper 显式 set：updateById 会忽略 null 字段，无法清掉上次失败残留的 error_msg
             resumeMapper.update(new LambdaUpdateWrapper<Resume>().eq(Resume::getId, resume.getId())
                     .set(Resume::getParseStatus, Resume.PARSE_DONE)
-                    .set(Resume::getParsedContent, toJson(content))
+                    .set(Resume::getParsedContent, JsonUtils.toJson(content))
                     .set(Resume::getErrorMsg, null));
         } else {
             Resume update = new Resume();
@@ -309,11 +315,4 @@ public class ResumeService {
         }
     }
 
-    private String toJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception e) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "解析结果序列化失败");
-        }
-    }
 }

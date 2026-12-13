@@ -111,7 +111,12 @@ export const kpApi = {
 }
 
 export const quizApi = {
-  submitObjective: (dto: { questionId: number; optionKey: string; durationMs: number }) =>
+  submitObjective: (dto: {
+    questionId: number
+    optionKey: string
+    durationMs: number
+    clientRequestId: string
+  }) =>
     post<ObjectiveSubmitVO>('/api/quiz/submit/objective', dto),
   submitEssay: (dto: { questionId: number; answer: string; durationMs: number }) =>
     post<QuizEvaluationVO>('/api/quiz/submit/essay', dto),
@@ -154,7 +159,13 @@ export const interviewApi = {
     post<number>(`/api/interviews/${id}/messages`, { requestId, content }),
   codeSubmit: (
     id: number,
-    body: { action: string; questionId?: number; code?: string; language: string },
+    body: {
+      requestId: string
+      action: string
+      questionId?: number
+      code?: string
+      language: string
+    },
   ) => post<void>(`/api/interviews/${id}/code-submit`, body),
   end: (id: number) => post<void>(`/api/interviews/${id}/end`),
   // 报告轮询是高频轮询请求：单次 10s 超时 + 静默失败，由弹窗展示错误/重试

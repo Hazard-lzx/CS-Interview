@@ -67,9 +67,11 @@ public class PlanService {
             throw new BizException(ErrorCode.NOT_FOUND, "计划项不存在");
         }
         boolean done = Integer.valueOf(1).equals(item.getStatus());
-        item.setStatus(done ? 0 : 1);
-        item.setCompletedAt(done ? null : LocalDateTime.now());
-        itemMapper.updateById(item);
+        if (!done) {
+            item.setStatus(1);
+            item.setCompletedAt(LocalDateTime.now());
+            itemMapper.updateById(item);
+        }
         PlanItemVO vo = new PlanItemVO();
         vo.setId(item.getId());
         vo.setWeekNo(item.getWeekNo());

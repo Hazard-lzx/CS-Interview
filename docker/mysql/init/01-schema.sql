@@ -183,8 +183,10 @@ CREATE TABLE `quiz_record` (
   `score`         INT          DEFAULT NULL COMMENT '简答AI评分0-100',
   `ai_feedback`   TEXT         COMMENT 'AI点评(简答)',
   `duration_ms`   INT          DEFAULT NULL,
+  `client_request_id` VARCHAR(64) DEFAULT NULL COMMENT '客户端选择题提交幂等键',
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_client_request` (`user_id`, `client_request_id`),
   KEY `idx_user_time` (`user_id`, `created_at`),
   KEY `idx_question` (`question_id`)
 ) ENGINE=InnoDB COMMENT='刷题记录';
@@ -256,10 +258,15 @@ CREATE TABLE `interview_report` (
   `weaknesses`       JSON         NOT NULL COMMENT '[{"kp":"MySQL索引","desc":"..."}]',
   `suggestions`      JSON         NOT NULL COMMENT '["..."] 改进建议',
   `question_reviews` JSON         DEFAULT NULL COMMENT '逐题复盘数组',
+  `score_breakdown`  JSON         DEFAULT NULL COMMENT '总分计算公式、逐题权重与质量标记',
   `status`           TINYINT      NOT NULL DEFAULT 0 COMMENT '0生成中 1完成 2失败',
+  `generation_dispatch_attempts` INT NOT NULL DEFAULT 0 COMMENT '报告生成请求投递尝试次数',
+  `generation_next_attempt_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下次允许投递时间',
+  `generation_dispatched_at` DATETIME DEFAULT NULL COMMENT 'Kafka确认投递时间,NULL=待投递',
   `created_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_session` (`session_id`),
+  KEY `idx_report_dispatch` (`status`, `generation_dispatched_at`, `generation_next_attempt_at`),
   KEY `idx_user` (`user_id`, `created_at`)
 ) ENGINE=InnoDB COMMENT='面试报告';
 

@@ -2,6 +2,7 @@ package com.csinterview.question.controller;
 
 import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.question.dto.QuestionAdminDTO;
 import com.csinterview.common.pojo.question.vo.QuestionAdminVO;
@@ -39,14 +40,11 @@ public class QuestionAdminController {
             @RequestParam(required = false) Integer type,
             @RequestParam(required = false) Integer difficulty,
             @RequestParam(required = false) Integer status,
-            @RequestParam(defaultValue = "1") long pageNum,
-            @RequestParam(defaultValue = "10") long pageSize,
+            PageParam pageParam,
             @RequestHeader(value = "X-User-Role", required = false) String role) {
         requireAdmin(role);
-        long page = Math.max(1, pageNum);
-        int size = (int) Math.min(100, Math.max(1, pageSize));
         return R.ok(adminService.adminList(id, positionType, type, difficulty, status,
-                (page - 1) * size, size));
+                pageParam));
     }
 
     /** 题目详情（含选项与知识点，纠错核对用） */

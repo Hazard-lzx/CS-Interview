@@ -15,7 +15,8 @@ import re
 from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app import kafka_io, settings
+from app import kafka_io
+from app.config import settings
 from app.internal import (
     KeyResolveError,
     TransientInternalError,
@@ -24,6 +25,12 @@ from app.internal import (
     resolve_key,
 )
 from app.llm import get_chat_model, usage_of
+from app.llm_output import as_dict, as_list, as_text
+from app.prompt_safety import (
+    UNTRUSTED_DATA_GUARD,
+    contains_injection_marker,
+    wrap_untrusted,
+)
 
 logger = logging.getLogger("ai-service.resume_parse")
 
@@ -33,7 +40,7 @@ MAX_ITEMS = {"skills": 30, "projects": 10, "highlights": 8}
 SYSTEM_PROMPT = (
     "你是简历解析官。从简历全文提取结构化信息, 输出 JSON。"
     "只提取简历中明确存在的内容, 不推断、不补全、不做任何评价。"
-)
+) + UNTRUSTED_DATA_GUARD
 
 USER_PROMPT = """# 简历全文
 {resume_text}
@@ -52,7 +59,9 @@ class ResumeParseError(Exception):
 
 
 def build_user_prompt(resume_text: str) -> str:
-    return USER_PROMPT.format(resume_text=resume_text)
+    return USER_PROMPT.format(
+        resume_text=wrap_untrusted("resume_text", resume_text),
+    )
 
 
 def parse_resume(content: str) -> dict:
@@ -76,42 +85,49 @@ def parse_resume(content: str) -> dict:
         if not isinstance(data, dict):
             logger.warning("resume parse failed (repaired non-dict), raw=%r", content[:500])
             raise ResumeParseError("LLM 输出 JSON 解析失败")
+    if not isinstance(data, dict):
+        raise ResumeParseError("LLM 输出顶层必须是 JSON 对象")
 
     skills = []
-    for s in data.get("skills") or [][:MAX_ITEMS["skills"]]:
+    for s in as_list(data.get("skills"))[:MAX_ITEMS["skills"]]:
         if isinstance(s, dict) and s.get("name"):
-            level = str(s.get("level") or "熟悉")
+            level = as_text(s.get("level"), default="熟悉")
             if level not in ("了解", "熟悉", "精通"):
                 level = "熟悉"
-            skills.append({"name": str(s["name"])[:64], "level": level})
+            name = as_text(s.get("name"))
+            if name:
+                skills.append({"name": name[:64], "level": level})
         elif isinstance(s, str) and s.strip():
             skills.append({"name": s.strip()[:64], "level": "熟悉"})
-    if not skills:
-        raise ResumeParseError("未从简历中解析出任何技能")
-
     projects = []
-    for p in (data.get("projects") or [])[:MAX_ITEMS["projects"]]:
+    for p in as_list(data.get("projects"))[:MAX_ITEMS["projects"]]:
         if not isinstance(p, dict) or not p.get("name"):
             continue
         projects.append({
-            "name": str(p["name"])[:128],
-            "role": str(p.get("role") or "")[:64],
-            "stack": [str(x)[:64] for x in p.get("stack") or []][:10],
-            "highlights": [str(h)[:200] for h in p.get("highlights") or []][:MAX_ITEMS["highlights"]],
+            "name": as_text(p.get("name"))[:128],
+            "role": as_text(p.get("role"))[:64],
+            "stack": [as_text(x)[:64] for x in as_list(p.get("stack")) if as_text(x)][:10],
+            "highlights": [
+                as_text(h)[:200] for h in as_list(p.get("highlights")) if as_text(h)
+            ][:MAX_ITEMS["highlights"]],
         })
 
-    education = data.get("education") if isinstance(data.get("education"), dict) else {}
+    education = as_dict(data.get("education"))
     education = {
-        "school": str(education.get("school") or "")[:128],
-        "major": str(education.get("major") or "")[:128],
-        "degree": str(education.get("degree") or "")[:32],
+        "school": as_text(education.get("school"))[:128],
+        "major": as_text(education.get("major"))[:128],
+        "degree": as_text(education.get("degree"))[:32],
     }
+    if not skills and not projects and not any(education.values()):
+        raise ResumeParseError("未从简历中解析出技能、项目或教育信息")
 
     return {"skills": skills, "projects": projects, "education": education}
 
 
 async def parse_resume_llm(user_id: int, resume_text: str) -> dict:
     """P10 解析主流程：BYOK → LLM → 结构化 dict"""
+    if contains_injection_marker(resume_text):
+        logger.warning("prompt injection marker detected, stage=resume_parse, action=guarded")
     key = await resolve_key(user_id, usage="AI_RESUME")
     model = get_chat_model(key, temperature=0.2, max_tokens=PARSE_MAX_TOKENS)
     try:
@@ -128,7 +144,13 @@ async def parse_resume_llm(user_id: int, resume_text: str) -> dict:
         if token_in or token_out:
             await report_usage(user_id, key["keyId"], token_in, token_out)
 
-    return parse_resume(getattr(resp, "content", "") or "")
+    try:
+        return parse_resume(getattr(resp, "content", "") or "")
+    except ResumeParseError:
+        raise
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        logger.warning("resume output normalization failed: %s", type(e).__name__)
+        raise ResumeParseError("LLM 输出字段结构非法") from e
 
 
 # ---------------- Kafka handler ----------------
@@ -159,4 +181,4 @@ async def handle_resume_parse(req: dict) -> None:
     await post_resume_parse_result(payload)
 
 
-kafka_io.register(settings.TOPIC_RESUME_PARSE, handle_resume_parse)
+kafka_io.register(settings.topic_resume_parse, handle_resume_parse)

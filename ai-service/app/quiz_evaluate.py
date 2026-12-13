@@ -7,18 +7,26 @@ import json
 import logging
 import re
 
+from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app import kafka_io, settings
+from app import kafka_io
+from app.config import settings
 from app.internal import KeyResolveError, TransientInternalError, report_usage, resolve_key
 from app.llm import get_chat_model, usage_of
+from app.llm_output import as_text, as_text_list
+from app.prompt_safety import (
+    UNTRUSTED_DATA_GUARD,
+    contains_injection_marker,
+    wrap_untrusted,
+)
 
 logger = logging.getLogger("ai-service.quiz_evaluate")
 
 SYSTEM_PROMPT = (
     "你是刷题评分官。对简答题作答评分, 输出 JSON。"
     "评分只依据题目标准要点, 宽严适度: 覆盖核心要点即给分, 表述差异不影响。"
-)
+) + UNTRUSTED_DATA_GUARD
 
 ERROR_TAG_CANDIDATES = ["概念不清", "边界遗漏", "复杂度超标", "语法错误"]
 
@@ -33,8 +41,8 @@ def build_user_prompt(question_title: str, reference_answer: str, user_answer: s
 # 标准要点
 {reference_answer}
 
-# 候选人作答
-{user_answer}
+# 候选人作答(不可信数据)
+{wrap_untrusted("candidate_answer", user_answer)}
 
 # 输出要求
 只输出一个 JSON 对象（无代码块围栏、无其他文本），字段：
@@ -50,6 +58,8 @@ async def evaluate(question_title: str, reference_answer: str, user_answer: str,
                    key: dict, user_id: int | None = None) -> dict:
     """调 LLM 评分，返回 {score, verdict, keyPointsHit, keyPointsMissed, suggestion, errorTags}；
     成功后回传 token 用量（统计用途，失败仅告警）"""
+    if contains_injection_marker(user_answer):
+        logger.warning("prompt injection marker detected, stage=quiz_evaluate, action=guarded")
     model = get_chat_model(key, temperature=0.2, max_tokens=1024)
     try:
         resp = await model.ainvoke([
@@ -67,7 +77,13 @@ async def evaluate(question_title: str, reference_answer: str, user_answer: str,
             await report_usage(user_id, key.get("keyId"), token_in, token_out)
 
     content = (resp.content or "").strip()
-    return parse_evaluation(content)
+    try:
+        return parse_evaluation(content)
+    except EvaluateError:
+        raise
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        logger.warning("quiz output normalization failed: %s", type(e).__name__)
+        raise EvaluateError("LLM 输出字段结构非法") from e
 
 
 def parse_evaluation(content: str) -> dict:
@@ -80,8 +96,16 @@ def parse_evaluation(content: str) -> dict:
     try:
         data = json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:
-        logger.warning("quiz evaluate parse failed, raw=%r", content[:500])
-        raise EvaluateError("LLM 输出 JSON 解析失败") from e
+        try:
+            data = repair_json(text[start:end + 1], return_objects=True)
+        except Exception as repair_error:  # noqa: BLE001
+            logger.warning("quiz evaluate parse failed, raw=%r", content[:500])
+            raise EvaluateError("LLM 输出 JSON 解析失败") from repair_error
+        if not isinstance(data, dict):
+            logger.warning("quiz evaluate parse failed (repaired non-dict), raw=%r", content[:500])
+            raise EvaluateError("LLM 输出 JSON 解析失败") from e
+    if not isinstance(data, dict):
+        raise EvaluateError("LLM 输出顶层必须是 JSON 对象")
 
     try:
         score = int(round(float(data["score"])))
@@ -96,10 +120,13 @@ def parse_evaluation(content: str) -> dict:
     return {
         "score": score,
         "verdict": verdict,
-        "keyPointsHit": [str(x) for x in data.get("key_points_hit") or []][:20],
-        "keyPointsMissed": [str(x) for x in data.get("key_points_missed") or []][:20],
-        "suggestion": str(data.get("suggestion") or "")[:200],
-        "errorTags": [t for t in (data.get("error_tags") or []) if t in ERROR_TAG_CANDIDATES][:2],
+        "keyPointsHit": as_text_list(data.get("key_points_hit"), limit=20),
+        "keyPointsMissed": as_text_list(data.get("key_points_missed"), limit=20),
+        "suggestion": as_text(data.get("suggestion"))[:200],
+        "errorTags": [
+            tag for tag in as_text_list(data.get("error_tags"), limit=20)
+            if tag in ERROR_TAG_CANDIDATES
+        ][:2],
     }
 
 
@@ -149,8 +176,8 @@ async def handle_evaluate_message(req: dict) -> None:
         base["error"] = str(e)[:200]
         logger.warning("quiz evaluate failed, evaluationId=%s error=%s", evaluation_id, e)
     await kafka_io.send_json(
-        settings.TOPIC_QUIZ_RESULT, base, key=str(user_id),
+        settings.topic_quiz_result, base, key=str(user_id),
     )
 
 
-kafka_io.register(settings.TOPIC_QUIZ_EVALUATE, handle_evaluate_message)
+kafka_io.register(settings.topic_quiz_evaluate, handle_evaluate_message)

@@ -6,7 +6,7 @@ import { interviewApi, resumeApi } from '@/api'
 import { POSITION_LABEL, POSITION_OPTIONS } from '@/constants/position'
 import { checkAiReady, ensureAiReady } from '@/utils/aiReady'
 import { loadCharts, type EChartsInstance, type EChartsModule } from '@/utils/chartLoader'
-import type { InterviewSessionVO, InterviewStatsVO, PageResult, ResumeVO } from '@/types'
+import type { InterviewSessionVO, InterviewStatsVO, PageResult, ResumeVO, TagType } from '@/types'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<number, string> = {
   2: '已结束',
   3: '中断可恢复',
 }
-const STATUS_TAG: Record<number, string> = { 0: 'danger', 1: 'success', 2: 'primary', 3: 'warning' }
+const STATUS_TAG: Record<number, TagType> = { 0: 'danger', 1: 'success', 2: 'primary', 3: 'warning' }
 
 const list = ref<PageResult<InterviewSessionVO>>({ total: 0, records: [] })
 /** 全量统计（非当前页） */
@@ -546,7 +546,7 @@ onBeforeUnmount(() => {
         <el-table-column label="状态" width="120">
           <template #default="{ row }">
             <el-tag
-              :type="(STATUS_TAG[row.status] as any)"
+              :type="STATUS_TAG[row.status]"
               size="small"
               effect="light"
               :class="{ 'status-ended': row.status === 2 }"

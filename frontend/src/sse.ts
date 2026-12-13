@@ -5,9 +5,9 @@
  */
 import { forceLogout, refreshAccessToken } from '@/api/http'
 
-export interface SseHandlers {
-  [event: string]: (data: any) => void
-}
+export type SseHandlers<Events extends object> = Partial<{
+  [K in keyof Events]: (data: Events[K]) => void
+}>
 
 export interface SseConnection {
   abort: () => void
@@ -18,8 +18,17 @@ export interface SseConnection {
 /** 首字节超时：服务端 15s 心跳，超过 20s 仍未收到响应头则主动断开并重连 */
 const CONNECT_TIMEOUT_MS = 20_000
 
-export function connectSse(url: string, handlers: SseHandlers): SseConnection {
+export function connectSse<Events extends object>(
+  url: string,
+  handlers: SseHandlers<Events>,
+): SseConnection {
   const controller = new AbortController()
+  const emit = (event: string, payload: unknown) => {
+    const handler = (
+      handlers as Record<string, ((data: unknown) => void) | undefined>
+    )[event]
+    handler?.(payload)
+  }
   let resolveDone: () => void = () => {}
   const done = new Promise<void>((r) => (resolveDone = r))
   let connectTimer: ReturnType<typeof setTimeout> | null = null
@@ -42,22 +51,22 @@ export function connectSse(url: string, handlers: SseHandlers): SseConnection {
       if (resp.status === 401) {
         const newToken = await refreshAccessToken()
         if (!newToken) {
-          handlers['error']?.({ code: 401, message: '登录已过期，请重新登录' })
+          emit('error', { code: 401, message: '登录已过期，请重新登录' })
           forceLogout()
           return
         }
         resp = await request(newToken)
         if (resp.status === 401) {
-          handlers['error']?.({ code: 401, message: '登录已过期，请重新登录' })
+          emit('error', { code: 401, message: '登录已过期，请重新登录' })
           forceLogout()
           return
         }
       }
       if (!resp.ok || !resp.body) {
-        handlers['error']?.({ code: resp.status, message: `SSE 连接失败 HTTP ${resp.status}` })
+        emit('error', { code: resp.status, message: `SSE 连接失败 HTTP ${resp.status}` })
         return
       }
-      handlers['open']?.({})
+      emit('open', {})
       // 已建立连接，取消首字节看门狗
       clearConnectTimer()
       const reader = resp.body.getReader()
@@ -81,7 +90,7 @@ export function connectSse(url: string, handlers: SseHandlers): SseConnection {
             else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
           }
           const dataRaw = dataLines.join('\n')
-          let data: any = dataRaw
+          let data: unknown = dataRaw
           if (dataRaw) {
             try {
               data = JSON.parse(dataRaw)
@@ -89,12 +98,12 @@ export function connectSse(url: string, handlers: SseHandlers): SseConnection {
               /* ping 等空数据保持字符串 */
             }
           }
-          handlers[event]?.(data)
+          emit(event, data)
         }
       }
     } catch (e: unknown) {
       if ((e as Error)?.name !== 'AbortError') {
-        handlers['error']?.({ code: 0, message: 'SSE 连接中断' })
+        emit('error', { code: 0, message: 'SSE 连接中断' })
       }
     } finally {
       clearConnectTimer()

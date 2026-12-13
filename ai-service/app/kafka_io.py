@@ -2,7 +2,7 @@
 
 框架职责（业务无关）：
 - handler 注册表：register(topic, handler)，业务模块启动时注册，框架按 topic 分发
-- 消费组 ai-service：多 topic 订阅、逐条处理、成功后手动提交位移
+- 消费组 ai-service：每 topic 独立 consumer/task，逐条处理、成功后手动提交位移
 - broker 不可达不阻塞服务启动：producer 启动 / 消费连接均为后台退避重试
 - handler 异常指数退避重试；耗尽后投递 DLQ，DLQ 成功后才提交 offset
 - 毒丸消息直接投递 DLQ；不再出现“记日志后正常返回并提交 offset”
@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 from aiokafka.structs import TopicPartition
 
-from app import settings
+from app.config import settings
 
 logger = logging.getLogger("ai-service.kafka")
 
@@ -46,9 +46,9 @@ async def ensure_producer_loop() -> None:
         try:
             async with _producer_lock:
                 if _producer is None:
-                    _producer = AIOKafkaProducer(bootstrap_servers=settings.KAFKA_ADDR)
+                    _producer = AIOKafkaProducer(bootstrap_servers=settings.kafka_addr)
                     await _producer.start()
-                    logger.info("kafka producer started, brokers=%s", settings.KAFKA_ADDR)
+                    logger.info("kafka producer started, brokers=%s", settings.kafka_addr)
             return
         except asyncio.CancelledError:
             raise
@@ -84,22 +84,42 @@ async def _drop_producer() -> None:
 
 
 async def consume_loop() -> None:
-    """消费所有已注册 topic；broker 不可达时退避重连（服务启动顺序无关）"""
+    """管理每 topic 独立 consumer；单 topic 长任务不阻塞其他 topic。"""
+    tasks: dict[str, asyncio.Task] = {}
+    try:
+        while True:
+            for topic in list(_handlers):
+                task = tasks.get(topic)
+                if task is None or task.done():
+                    tasks[topic] = asyncio.create_task(
+                        _consume_topic_loop(topic),
+                        name=f"kafka-consumer-{topic}",
+                    )
+            await asyncio.sleep(1)
+    except asyncio.CancelledError:
+        logger.info("kafka consumer manager cancelled")
+        raise
+    finally:
+        for task in tasks.values():
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks.values(), return_exceptions=True)
+
+
+async def _consume_topic_loop(topic: str) -> None:
+    """独立消费一个 topic；broker 不可达时退避重连。"""
     while True:
-        if not _handlers:
-            logger.info("no kafka handler registered, consumer idle")
-            await asyncio.sleep(30)
-            continue
         consumer = AIOKafkaConsumer(
-            *_handlers.keys(),
-            bootstrap_servers=settings.KAFKA_ADDR,
+            topic,
+            bootstrap_servers=settings.kafka_addr,
             group_id="ai-service",
             auto_offset_reset="earliest",
             enable_auto_commit=False,
+            max_poll_interval_ms=settings.kafka_max_poll_interval_ms,
         )
         try:
             await consumer.start()
-            logger.info("kafka consumer started, topics=%s", list(_handlers.keys()))
+            logger.info("kafka consumer started, topic=%s", topic)
             async for msg in consumer:
                 key = msg.key.decode("utf-8", errors="replace") if isinstance(msg.key, bytes) else msg.key
                 await _process_message(
@@ -115,11 +135,10 @@ async def consume_loop() -> None:
                 tp = TopicPartition(msg.topic, msg.partition)
                 await consumer.commit({tp: msg.offset + 1})
         except asyncio.CancelledError:
-            logger.info("kafka consumer cancelled")
-            await consumer.stop()
-            return
+            logger.info("kafka consumer cancelled, topic=%s", topic)
+            raise
         except Exception:  # noqa: BLE001 - 连接级故障：退避重连
-            logger.exception("kafka consumer error, retry in 10s")
+            logger.exception("kafka consumer error, topic=%s retry in 10s", topic)
             await asyncio.sleep(10)
         finally:
             try:
@@ -169,7 +188,7 @@ async def _process_message(
         )
         return
 
-    attempts = settings.KAFKA_CONSUMER_MAX_ATTEMPTS
+    attempts = settings.kafka_consumer_max_attempts
     last_exc: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
@@ -181,7 +200,7 @@ async def _process_message(
             last_exc = exc
             if attempt >= attempts:
                 break
-            delay = settings.KAFKA_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
+            delay = settings.kafka_retry_backoff_seconds * (2 ** (attempt - 1))
             logger.warning(
                 "kafka handler failed, retry %d/%d in %.1fs, topic=%s",
                 attempt, attempts, delay, topic, exc_info=True,
@@ -210,7 +229,7 @@ async def _publish_dlq(
     record: dict | None,
 ) -> None:
     """投递失败会由 send_json 持续重试，因此原 offset 绝不会被提前提交。"""
-    dlq_topic = f"{topic}{settings.KAFKA_DLQ_SUFFIX}"
+    dlq_topic = f"{topic}{settings.kafka_dlq_suffix}"
     envelope = {
         "originalTopic": topic,
         "originalPartition": (record or {}).get("partition"),

@@ -14,9 +14,12 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from langchain_core.callbacks import adispatch_custom_event
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
+from json_repair import repair_json
 
+from app import prompt_safety
 from app.interview import context, guards, prompts
 from app.interview.state import CodingScore, Critique, SelfIntroCritique
 
@@ -25,6 +28,15 @@ logger = logging.getLogger("ai-service.interview.nodes")
 
 class InterviewLLMError(RuntimeError):
     """面试链路 LLM 调用失败（重试后仍失败；SSE error 事件 code=50100 的来源）"""
+
+
+SCORING_OUTPUT_CONTRACT = (
+    "必须只输出一个 JSON 对象，不要输出 Markdown、代码块或解释。"
+    "输出必须是评分结果实例，禁止输出 Schema 本身。"
+    "score 必须是 0-10 的数字（例如 7.5），不能是 "
+    '{"type":"number"}、{"value":7.5} 或 {"properties":...} 包装。'
+    "字段契约如下："
+)
 
 
 # ---------------- 内部助手 ----------------
@@ -49,6 +61,56 @@ def _dump(result):
     if isinstance(result, dict):
         return dict(result)
     return dict(result)
+
+
+def _repair_structured_output(exc: Exception, schema):
+    """兼容模型返回字段正确但 JSON 不完整/多包一层 properties 的情况。"""
+    if not isinstance(exc, OutputParserException):
+        return None
+    raw = getattr(exc, "llm_output", None)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    text = raw.strip()
+    start = text.find("{")
+    if start >= 0:
+        text = text[start:]
+    try:
+        data = repair_json(text, return_objects=True)
+    except Exception:  # noqa: BLE001 - 修复失败仍走原降级路径
+        return None
+    if not isinstance(data, dict):
+        return None
+    if isinstance(data.get("properties"), dict):
+        data = data["properties"]
+
+    def unwrap_scalar(value):
+        if isinstance(value, dict) and "value" in value:
+            return value["value"]
+        return value
+
+    data = {key: unwrap_scalar(value) for key, value in data.items()}
+    dimensions = data.get("dimensions")
+    if isinstance(dimensions, dict):
+        data["dimensions"] = {
+            key: unwrap_scalar(value) for key, value in dimensions.items()
+        }
+    for field in ("weakness_tags", "key_points_missed"):
+        value = data.get(field)
+        if isinstance(value, str):
+            data[field] = [value]
+        elif isinstance(value, list):
+            normalized = []
+            for item in value:
+                item = unwrap_scalar(item)
+                if isinstance(item, dict):
+                    item = item.get("value") or item.get("type") or item.get("name")
+                if item is not None and str(item).strip():
+                    normalized.append(str(item).strip())
+            data[field] = normalized
+    try:
+        return schema.model_validate(data)
+    except Exception:  # noqa: BLE001 - 字段/Schema 不匹配时不误放行
+        return None
 
 
 def _last_human_text(state: dict) -> str:
@@ -82,9 +144,11 @@ async def _stream_interviewer(state: dict, user_prompt: str) -> str:
     """
     llm = context.interviewer_llm()
     messages = [
-        SystemMessage(prompts.render_persona(state)),
+        SystemMessage(
+            prompts.render_persona(state) + "\n\n" + prompts.INJECTION_GUARD
+        ),
         *(state.get("messages") or []),
-        HumanMessage(user_prompt + "\n\n" + prompts.INJECTION_GUARD),
+        HumanMessage(user_prompt),
     ]
     last_err: Exception | None = None
     for attempt in range(2):
@@ -111,11 +175,16 @@ async def _critique(schema, system_prompt: str, user_prompt: str):
     llm = context.critique_llm(schema)
     schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
     structured_system_prompt = (
-        f"{system_prompt}\n\n请仅输出符合以下 JSON Schema 的 JSON 对象，不要输出 Markdown 或解释：\n{schema_json}"
+        f"{system_prompt}\n\n{prompts.INJECTION_GUARD}"
+        f"\n\n{SCORING_OUTPUT_CONTRACT}\n{schema_json}"
     )
     try:
         return await llm.ainvoke([SystemMessage(structured_system_prompt), HumanMessage(user_prompt)])
     except Exception as e:  # noqa: BLE001
+        repaired = _repair_structured_output(e, schema)
+        if repaired is not None:
+            logger.warning("critique parsed via repaired JSON fallback")
+            return repaired
         logger.warning("critique failed, degrade: %s %s", type(e).__name__, str(e)[:200])
         return None
 
@@ -146,22 +215,37 @@ def wait_user(state: dict) -> dict:
     """
     reply = interrupt({"reason": "message", "stage": state.get("stage")})
     if reply.get("action") == "end":
-        return {"end_requested": True}
+        return {"end_requested": True, "duplicate_message": False}
     content = (reply.get("content") or "").strip() or "（沉默）"
     request_id = str(reply.get("requestId") or "").strip()
-    result = {"messages": [HumanMessage(content)]}
+    processed = {
+        str(item) for item in (state.get("processed_message_ids") or [])
+        if str(item)
+    }
+    if request_id and request_id in processed:
+        logger.info("duplicate message ignored in graph, requestId=%s", request_id)
+        return {"duplicate_message": True}
+    result = {"messages": [HumanMessage(content)], "duplicate_message": False}
     if request_id:
-        processed = [
+        recent = [
             str(item) for item in (state.get("processed_message_ids") or [])
             if str(item) and str(item) != request_id
         ]
-        result["processed_message_ids"] = [*processed, request_id][-50:]
+        result["processed_message_ids"] = [*recent, request_id][-50:]
     return result
+
+
+async def duplicate_message(state: dict) -> dict:
+    """重复 requestId 的 no-op 节点：不写消息、不评分，只补回合结束事件。"""
+    await _emit("message_done", {"tokenIn": 0, "tokenOut": 0, "duplicate": True})
+    return {}
 
 
 async def critique_self_intro(state: dict) -> dict:
     """critique_self_intro：轻量评估（不计分），提取 1 个可深挖点给首题"""
     answer = _last_human_text(state)
+    if prompt_safety.contains_injection_marker(answer):
+        logger.warning("prompt injection marker detected, stage=self_intro, action=guarded")
     system, user = prompts.render_self_intro_critique(state, answer)
     result = await _critique(SelfIntroCritique, system, user)
     if result is None:
@@ -194,7 +278,7 @@ async def bagu_ask(state: dict) -> dict:
         prompt = prompts.render(prompts.P11_PROJECT_DIVE, project_summary=summary, covered_highlights=covered)
         extra = {"covered_highlights": [*(state.get("covered_highlights") or []), item.get("title")]}
     else:
-        kp = item.get("kpNames") or item.get("kpName") or item.get("kp_name") or ""
+        kp = prompts.question_knowledge_points(item)
         prompt = prompts.render(
             prompts.P2_2_BAGU_ASK,
             question_title=item.get("title") or "（题目缺失）",
@@ -224,6 +308,8 @@ async def critique_answer(state: dict) -> dict:
     """
     question = state.get("current_question") or {}
     answer = _last_human_text(state)
+    if prompt_safety.contains_injection_marker(answer):
+        logger.warning("prompt injection marker detected, stage=critique, action=guarded")
     system, user = prompts.render_critique(state, question, answer)
     result = await _critique(Critique, system, user)
     non_answer = False
@@ -283,6 +369,9 @@ async def critique_answer(state: dict) -> dict:
         "triggerEvidence": critique.get("trigger_evidence") or "",
         "evidenceStatus": critique.get("evidence_status") or "none",
         "nonAnswer": non_answer,
+        "rubricVersion": prompts.RUBRIC_VERSION,
+        "scoringTemperature": 0.0,
+        "modelName": context.current_model_name(),
     }
     return {"critique": critique, "scores": [*(state.get("scores") or []), entry]}
 
@@ -327,7 +416,8 @@ async def coding_ask(state: dict) -> dict:
     暂停后凭 /state 也能取到同一载荷（断线重连恢复 Monaco 用）。
     """
     total = int(state.get("question_count") or 0)
-    await _emit("stage", {"stage": "coding", "index": int(state.get("question_index") or 0), "total": total})
+    index = int(state.get("question_index") or 0) + 1
+    await _emit("stage", {"stage": "coding", "index": index, "total": total})
     cq = state.get("coding_question") or {}
     prompt = prompts.render(
         prompts.P2_4_CODING_ASK,
@@ -358,6 +448,8 @@ def wait_code(state: dict) -> dict:
         entry = {
             "questionId": cq.get("questionId"), "title": cq.get("title"), "type": "coding",
             "score": 0.0, "weaknessTags": ["未作答:算法题"], "skipped": True, "degraded": False,
+            "rubricVersion": prompts.RUBRIC_VERSION, "scoringTemperature": 0.0,
+            "modelName": context.current_model_name(),
         }
         return {
             "coding_done": True,
@@ -393,6 +485,8 @@ async def critique_code(state: dict) -> dict:
     """
     cq = state.get("coding_question") or {}
     jr = state.get("judge_result") or {}
+    if prompt_safety.contains_injection_marker(jr.get("code")):
+        logger.warning("prompt injection marker detected, stage=coding, action=guarded")
     summary = _judge_summary(jr)
     prompt = prompts.render_code_critique(
         cq, summary, jr.get("language") or "java", jr.get("code") or "",
@@ -402,7 +496,7 @@ async def critique_code(state: dict) -> dict:
     result = await _critique(
         CodingScore,
         prompts.P4_SCORE_SYSTEM,
-        prompts.render(prompts.P4_SCORE_USER, judge_summary=summary, review=text),
+        prompts.render_code_score(summary, text),
     )
     if result is None:
         score, weakness_tags = 5.0, []
@@ -419,6 +513,9 @@ async def critique_code(state: dict) -> dict:
         "weaknessTags": weakness_tags,
         "degraded": result is None,
         "judgeVerdict": str(jr.get("result") or jr.get("status") or ""),
+        "rubricVersion": prompts.RUBRIC_VERSION,
+        "scoringTemperature": 0.0,
+        "modelName": context.current_model_name(),
     }
     return {"messages": [AIMessage(text)], "scores": [*(state.get("scores") or []), entry]}
 
@@ -448,7 +545,7 @@ def wait_closing(state: dict) -> dict:
 
 
 async def closing_answer(state: dict) -> dict:
-    """closing_answer：回答反问（若有）→ 结束语 → final 事件 → finished"""
+    """closing_answer：回答反问（若有）→ 结束语 → 提交 finished 状态。"""
     texts = []
     question = state.get("closing_question")
     if question:
@@ -456,8 +553,21 @@ async def closing_answer(state: dict) -> dict:
         texts.append(await _stream_interviewer(state, prompt))
     texts.append(await _stream_interviewer(state, prompts.P2_5C_CLOSING_FAREWELL))
     ended_at = datetime.now(timezone.utc).isoformat()
-    await _emit("final", {"endedAt": ended_at, "reportStatus": "GENERATING"})
-    return {"messages": [AIMessage(t) for t in texts if t], "finished": True, "stage": "closing"}
+    return {
+        "messages": [AIMessage(t) for t in texts if t],
+        "finished": True,
+        "stage": "closing",
+        "ended_at": ended_at,
+    }
+
+
+async def finalize(state: dict) -> dict:
+    """在 finished/messages 已进入 checkpoint 后发出 final，避免报告过早读取。"""
+    await _emit("final", {
+        "endedAt": state.get("ended_at"),
+        "reportStatus": "GENERATING",
+    })
+    return {}
 
 
 # ---------------- 纯代码路由（表驱动测试覆盖） ----------------
@@ -484,6 +594,8 @@ def route_after_critique(state: dict) -> str:
 
 def route_after_wait(state: dict) -> str:
     """用户发言后路由：强制结束 → 收尾；自我介绍阶段 → 暖场评分；其余 → 八股评分"""
+    if state.get("duplicate_message"):
+        return "duplicate_message"
     if state.get("end_requested"):
         return "closing_answer"
     if state.get("stage") == "self_intro":
@@ -503,9 +615,11 @@ def route_after_code(state: dict) -> str:
 
 # mock/测试便利：SimpleNamespace 重导出（部分测试用它构造假 chunk）
 __all__ = [
-    "InterviewLLMError", "open_node", "self_intro_ask", "wait_user", "critique_self_intro",
+    "InterviewLLMError", "open_node", "self_intro_ask", "wait_user", "duplicate_message",
+    "critique_self_intro",
     "bagu_ask", "critique_answer", "followup_ask", "coding_ask", "wait_code", "critique_code",
     "closing_invite", "wait_closing", "closing_answer",
+    "finalize",
     "route_to_next", "route_after_critique", "route_after_wait", "route_after_code",
     "SimpleNamespace",
 ]

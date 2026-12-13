@@ -1,5 +1,8 @@
 // 后端契约类型（与后端接口定义一一对应的 TS 类型）
 
+/** Element Plus 标签允许的类型，避免在模板中使用 as any */
+export type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger'
+
 export interface R<T> {
   code: number
   message: string
@@ -99,6 +102,37 @@ export interface CodingInterrupt {
   languages: string[]
 }
 
+/** 面试 SSE stage 事件 */
+export interface StageEvent {
+  stage: string
+  index?: number
+  total?: number
+}
+
+/** 面试 SSE token 增量 */
+export interface TokenEvent {
+  content?: string
+}
+
+/** AI 消息完成事件；messageId 由 Java 落库后回填 */
+export interface MessageDoneEvent {
+  messageId?: number
+  tokenIn?: number
+  tokenOut?: number
+}
+
+/** 面试最终阶段事件 */
+export interface InterviewFinalEvent {
+  reportStatus?: number
+}
+
+/** SSE 终态/瞬时错误 */
+export interface SseErrorEvent {
+  code?: number
+  message?: string
+  terminal?: boolean
+}
+
 /** SSE judge_update 事件载荷（判题进度/结果） */
 export interface JudgeFailedCase {
   caseIndex: number
@@ -131,8 +165,56 @@ export interface InterviewReportVO {
   strengths: string[] | null
   weaknesses: { kp: string; desc: string }[] | null
   suggestions: string[] | null
-  questionReviews: { title: string; score: number; oneLineComment: string }[] | null
+  questionReviews: {
+    title: string
+    score: number
+    oneLineComment: string
+    weight?: number
+    contributionPct?: number
+    dimensions?: Record<string, number>
+    weaknessTags?: string[]
+    attemptCount?: number
+    nonAnswer?: boolean
+    degraded?: boolean
+  }[] | null
+  scoreBreakdown?: ScoreBreakdown | null
   createdAt: string | null
+}
+
+export interface ScoreBreakdownItem {
+  questionId: number | null
+  title: string
+  type: string
+  score: number
+  weight: number
+  weightedPoints: number
+  contributionPct: number
+  dimensions: Record<string, number>
+  weaknessTags: string[]
+  attemptCount: number
+  nonAnswer: boolean
+  degraded: boolean
+  skipped: boolean
+  rubricVersion?: string | null
+}
+
+export interface ScoreBreakdown {
+  method: string
+  formula: string
+  weights: Record<string, number>
+  questionCount: number
+  attemptCount: number
+  weightedMean10: number
+  overallScore: number
+  dimensionScores: Record<string, number>
+  quality: {
+    nonAnswerQuestions: number
+    degradedQuestions: number
+    skippedQuestions: number
+    rubricVersions: string[]
+    modelNames: string[]
+  }
+  items: ScoreBreakdownItem[]
 }
 
 // ---------- 学习中心 ----------

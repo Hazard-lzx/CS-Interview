@@ -4,11 +4,11 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { resumeApi } from '@/api'
 import { ensureAiReady } from '@/utils/aiReady'
-import type { ResumeParsedContent, ResumeVO } from '@/types'
+import type { ResumeParsedContent, ResumeVO, TagType } from '@/types'
 
 const router = useRouter()
 
-const PARSE_STATUS: Record<number, { label: string; tag: string }> = {
+const PARSE_STATUS: Record<number, { label: string; tag: TagType }> = {
   0: { label: '解析中', tag: 'warning' },
   1: { label: '已解析', tag: 'success' },
   2: { label: '解析失败', tag: 'danger' },
@@ -428,11 +428,11 @@ onUnmounted(() => {
               :content="row.errorMsg"
               placement="top"
             >
-              <el-tag :type="(PARSE_STATUS[row.parseStatus]?.tag as any)" size="small" effect="plain" round>
+              <el-tag :type="PARSE_STATUS[row.parseStatus]?.tag" size="small" effect="plain" round>
                 {{ PARSE_STATUS[row.parseStatus]?.label || row.parseStatus }}
               </el-tag>
             </el-tooltip>
-            <el-tag v-else :type="(PARSE_STATUS[row.parseStatus]?.tag as any)" size="small" effect="plain" round>
+            <el-tag v-else :type="PARSE_STATUS[row.parseStatus]?.tag" size="small" effect="plain" round>
               {{ PARSE_STATUS[row.parseStatus]?.label || row.parseStatus }}
             </el-tag>
             <el-button

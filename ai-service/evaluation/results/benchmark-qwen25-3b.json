@@ -1,0 +1,1373 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-10T11:04:22.149229+00:00",
+    "model": "qwen2.5:3b",
+    "provider": "ollama",
+    "baseUrlHost": "127.0.0.1:11434",
+    "rubricVersion": "p3-2026.12",
+    "datasetVersion": "1.0",
+    "datasetSha256": "4f64b73b9532a9ecc9db78a99a8348e82e43a74cb25fa090a93a14ebefd1b671",
+    "promptSha256": "203c6ed0f266ac413e930496f8fdb57df96697e472472207b9e110ce66a480b0",
+    "repeats": 3,
+    "concurrency": 2,
+    "python": "3.13.12",
+    "gitRevision": "7b00372978008bd2f22a0f1d3fc8b01ba383bbff"
+  },
+  "summary": {
+    "status": "CALIBRATION_PENDING",
+    "metrics": {
+      "caseCount": 20,
+      "expectedRuns": 60,
+      "successfulRuns": 57,
+      "runCoverage": 0.95,
+      "meanScoreStd": 0.462,
+      "maxScoreStd": 1.65,
+      "pairwiseWithinHalfRate": 0.596,
+      "pairwiseWithinOneRate": 0.772,
+      "rubricRangeHitRate": 0.404,
+      "humanAvailableCases": 0,
+      "humanCoverage": 0.0,
+      "humanMAE": null,
+      "nonAnswerRecall": 1.0,
+      "nonAnswerFalsePositiveRate": 0.0,
+      "failedCalls": 3
+    },
+    "gates": {
+      "runCoverage>=1": false,
+      "rubricRangeHitRate>=0.80": false,
+      "meanScoreStd<=0.50": true,
+      "pairwiseWithinOneRate>=0.80": false,
+      "nonAnswerRecall>=0.95": true,
+      "humanCoverage=1": false,
+      "humanMAE<=1.00": false
+    },
+    "cases": [
+      {
+        "caseId": "mysql-index-excellent",
+        "category": "mysql.index",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 6.833,
+        "std": 0.471,
+        "spread": 1.0,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 6.5,
+            "rawScore": 6.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 7.0,
+              "depth": 4.5,
+              "clarity": 6.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "哈希结构与B树的不同对比"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.5,
+              "clarity": 7.0
+            },
+            "weaknessTags": [
+              "缺乏实践:数据访问场景应用"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 6.5,
+            "rawScore": 6.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 3.2,
+              "clarity": 4.5
+            },
+            "weaknessTags": [
+              "解释不全面:范围查询",
+              "缺乏实践:索引优化",
+              "边界遗漏:B+树最小键值"
+            ],
+            "keyPointsMissed": [
+              "数据访问模式的不同角度分析"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "mysql-index-partial",
+        "category": "mysql.index",
+        "humanRange": [
+          5.0,
+          7.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 4.167,
+        "std": 1.65,
+        "spread": 3.5,
+        "withinRangeRate": 0.333,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.333,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 6.5,
+            "rawScore": 6.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 7.0,
+              "depth": 4.0,
+              "clarity": 5.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "B+树扇出概念",
+              "B+树的高度与数据分布的关系影响索引效率"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 1.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [
+              "need_followup:true,",
+              "followup_question"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.5,
+              "depth": 1.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "mysql-index-wrong",
+        "category": "mysql.index",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.0,
+        "std": 0.0,
+        "spread": 0.0,
+        "withinRangeRate": 1.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [
+              "trigger_evidence\":\"就是哈希表的一种\",\"type\": \"string\"}'}"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.5,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "B+ 树的非叶子节点只存键而非值",
+              "B+ 树与 B 树的不同，尤其是非叶子节点是否存储子结点指针"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "redis-penetration-excellent",
+        "category": "redis.cache",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 7.4,
+        "std": 0.141,
+        "spread": 0.3,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 7.2,
+            "rawScore": 7.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 5.6,
+              "depth": 5.8,
+              "clarity": 6.4
+            },
+            "weaknessTags": [
+              "缺乏实践:布隆过滤器应用",
+              "概念不清:雪崩原理"
+            ],
+            "keyPointsMissed": [
+              "具体实例说明"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.5,
+              "clarity": 6.5
+            },
+            "weaknessTags": [
+              "缺乏实践:布隆过滤器",
+              "边界遗漏:多次请求导致的热点问题"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.5,
+              "clarity": 7.0
+            },
+            "weaknessTags": [
+              "缺乏实践:布隆过滤器",
+              "概念不清:雪崩防护"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "redis-penetration-partial",
+        "category": "redis.cache",
+        "humanRange": [
+          5.0,
+          7.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 4.0,
+        "std": 0.993,
+        "spread": 2.2,
+        "withinRangeRate": 0.333,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.333,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 5.4,
+            "rawScore": 5.4,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 7.0,
+              "depth": 3.8,
+              "clarity": 6.2
+            },
+            "weaknessTags": [
+              "trigger_evidence"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 0.1,
+              "depth": 4.0,
+              "clarity": 3.5
+            },
+            "weaknessTags": [
+              "触发的证据片段（逐字摘录候选人的话）",
+              "通过布隆过滤器可以解决缓存穿透的问题吗？请举例说明。",
+              "free"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.4,
+            "rawScore": 3.4,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.8,
+              "depth": 0.6,
+              "clarity": 1.2
+            },
+            "weaknessTags": [
+              "概念不清:布隆过滤器",
+              "缺乏实践:布隆过滤器应用",
+              "缺乏实践:锁定机制设计"
+            ],
+            "keyPointsMissed": [
+              "如何治理缓存穿透"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "redis-penetration-wrong",
+        "category": "redis.cache",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.567,
+        "std": 0.665,
+        "spread": 1.5,
+        "withinRangeRate": 0.667,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.333,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 1.0,
+              "clarity": 2.5
+            },
+            "weaknessTags": [
+              "概念不清:缓存穿透",
+              "缺乏实践:布隆过滤、互斥重建",
+              "need_followup:true",
+              "followup_question':"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 2.0,
+              "clarity": 3.8
+            },
+            "weaknessTags": [
+              "缺乏实践:数据库脏数据",
+              "边界遗漏:互斥重建"
+            ],
+            "keyPointsMissed": [
+              "布隆过滤器的作用",
+              "随机过期机制的合理性",
+              "多级缓存策略的具体实现"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 1.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [
+              "缺乏实践:随机过期/多级缓存",
+              "概念不清:雪崩"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "hashmap-resize-excellent",
+        "category": "java.collection",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 6.333,
+        "std": 1.312,
+        "spread": 3.0,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.333,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 2.5,
+              "clarity": 3.0
+            },
+            "weaknessTags": [
+              "缺乏实践:位运算优化",
+              "概念不清:HashMap工作流程",
+              "缺失标准要点:负载因子"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.5,
+              "clarity": 7.0
+            },
+            "weaknessTags": [
+              "缺乏实践:位运算优化",
+              "概念不清:负载因子定义"
+            ],
+            "keyPointsMissed": [
+              "没有解释rehash过程",
+              "没有提及容量为2的幂带来的位运算优化效果"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.0,
+            "rawScore": 7.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 6.5,
+              "depth": 6.5,
+              "clarity": 6.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "hashmap-resize-partial",
+        "category": "java.collection",
+        "humanRange": [
+          5.0,
+          7.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 4.0,
+        "std": 0.5,
+        "spread": 1.0,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 2,
+        "errors": [
+          "structured_output_failed"
+        ],
+        "runs": [
+          {
+            "score": 3.5,
+            "rawScore": 3.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [
+              "缺乏实践:HashMap",
+              "概念不清:负载因子"
+            ],
+            "keyPointsMissed": [
+              "标准要点: 负载因子 0.75；扩容翻倍"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "error": "structured_output_failed"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 1.0,
+              "clarity": 3.0
+            },
+            "weaknessTags": [
+              "need_followup\":false,\"followup_question\":\"详细解释 HashMap 如何优化桶数组的大小策略。\"",
+              "key_points_missed"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "hashmap-resize-wrong",
+        "category": "java.collection",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 5.5,
+        "std": 0.0,
+        "spread": 0.0,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.0,
+        "pairwiseWithinOneRate": 0.0,
+        "validRuns": 1,
+        "errors": [
+          "structured_output_failed",
+          "structured_output_failed"
+        ],
+        "runs": [
+          {
+            "error": "structured_output_failed"
+          },
+          {
+            "error": "structured_output_failed"
+          },
+          {
+            "score": 5.5,
+            "rawScore": 5.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 4.0,
+              "depth": 3.0,
+              "clarity": 3.5
+            },
+            "weaknessTags": [
+              "key_points_missed”:[“负载因子”，“2 的幂便于位运算取桶并减少冲突”],"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "tcp-udp-excellent",
+        "category": "network.transport",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 5.367,
+        "std": 0.694,
+        "spread": 1.7,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.0,
+        "pairwiseWithinOneRate": 0.667,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 5.4,
+            "rawScore": 5.4,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 6.2,
+              "depth": 4.7,
+              "clarity": 3.9
+            },
+            "weaknessTags": [
+              "缺乏实践:状态管理",
+              "标准要点遗漏:实时性"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 6.2,
+            "rawScore": 6.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 5.0,
+              "depth": 4.9,
+              "clarity": 3.8
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "缺少对 TCP 和 UDP 拥塞控制具体差异的说明"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.2,
+              "depth": 6.0,
+              "clarity": 1.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "tcp-udp-partial",
+        "category": "network.transport",
+        "humanRange": [
+          4.5,
+          7.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.2,
+        "std": 0.163,
+        "spread": 0.4,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 1.8,
+              "clarity": 3.4
+            },
+            "weaknessTags": [
+              "缺乏实践:流控机制",
+              "边界遗漏:应用层需求"
+            ],
+            "keyPointsMissed": [
+              "TCP 流量控制",
+              "UDP 中的流量控制"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [
+              "缺乏实践:TCP/UDP区别",
+              "边界遗漏:无网络拥塞控制考虑",
+              "概念不清:两次握手"
+            ],
+            "keyPointsMissed": [
+              "流量/拥塞控制"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.4,
+            "rawScore": 3.4,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.1,
+              "depth": 2.0,
+              "clarity": 0.8
+            },
+            "weaknessTags": [
+              "概念不清:可靠性区别",
+              "缺乏实践:应用层细节",
+              "边界遗漏:不同场景选用"
+            ],
+            "keyPointsMissed": [
+              "有序与重传区别",
+              "流量控制机制",
+              "实时性优化"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "tcp-udp-wrong",
+        "category": "network.transport",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.733,
+        "std": 0.556,
+        "spread": 1.3,
+        "withinRangeRate": 0.667,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.667,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 2.2,
+              "clarity": 2.8
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "开销与实时性"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.5,
+            "rawScore": 3.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "TCP 和 UDP 的连接与可靠性",
+              "UDP 的有序性和重传机制",
+              "流量/拥塞控制的区别",
+              "应用层的可选性"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.8,
+              "depth": 0.5,
+              "clarity": 0.4
+            },
+            "weaknessTags": [
+              "key_points_missed manners; TCP 不保证顺序、丢包后不会重传, 你提到了但没有具体说明区别"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "spring-transaction-excellent",
+        "category": "spring.transaction",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 4.5,
+        "std": 0.0,
+        "spread": 0.0,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.2,
+              "depth": 4.0,
+              "clarity": 3.1
+            },
+            "weaknessTags": [
+              "缺乏实践:Spring AOP代理机制",
+              "概念不清:Spring事务",
+              "边界遗漏:异常处理"
+            ],
+            "keyPointsMissed": [
+              "Spring AOP 的自定义配置",
+              "具体实现中事务传播问题",
+              "不同 Java 版本@Transactional 语义差异"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.2,
+              "depth": 3.6,
+              "clarity": 3.1
+            },
+            "weaknessTags": [
+              "缺乏实践:Spring AOP机制",
+              "未完全理解代理原理",
+              "概念不清:RuntimeException"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 1.0,
+              "clarity": 2.5
+            },
+            "weaknessTags": [
+              "缺乏实践:如何具体拆分服务或注入代理"
+            ],
+            "keyPointsMissed": [
+              "默认只回滚RuntimeException，请说明具体配置"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "spring-transaction-partial",
+        "category": "spring.transaction",
+        "humanRange": [
+          5.5,
+          7.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.9,
+        "std": 0.535,
+        "spread": 1.3,
+        "withinRangeRate": 0.0,
+        "pairwiseWithinHalfRate": 0.333,
+        "pairwiseWithinOneRate": 0.667,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 2.0,
+              "clarity": 1.5
+            },
+            "weaknessTags": [
+              "缺乏实践:Spring事务处理",
+              "概念不清:Spring AOP代理"
+            ],
+            "keyPointsMissed": [
+              "自调用绕过代理",
+              "事务传播和异常回滚"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.0,
+            "rawScore": 4.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 3.0,
+              "depth": 2.0,
+              "clarity": 2.5
+            },
+            "weaknessTags": [
+              "概念不清:Spring AOP"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.0,
+              "depth": 0.048,
+              "clarity": 0.97
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "spring-transaction-wrong",
+        "category": "spring.transaction",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.167,
+        "std": 0.236,
+        "spread": 0.5,
+        "withinRangeRate": 1.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 1.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [
+              "缺乏实践:事务处理",
+              "概念不清:Spring AOP"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.0,
+              "depth": 0.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [
+              "缺乏实践:Spring AOP"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.5,
+            "rawScore": 3.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 1.5,
+              "depth": 0.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [
+              "概念不清: Spring事务机制"
+            ],
+            "keyPointsMissed": [
+              "如何避免内部类@Transactional带来的问题"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "kafka-ordering-excellent",
+        "category": "kafka.ordering",
+        "humanRange": [
+          8.0,
+          10.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 7.667,
+        "std": 0.236,
+        "spread": 0.5,
+        "withinRangeRate": 0.333,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.3,
+              "clarity": 6.2
+            },
+            "weaknessTags": [
+              "缺乏实践:日志处理策略",
+              "边界遗漏:跨分区顺序保证",
+              "概念不清:幂等处理"
+            ],
+            "keyPointsMissed": [
+              "不保证多分区全局顺序"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 8.0,
+            "rawScore": 8.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 7.5,
+              "clarity": 8.0
+            },
+            "weaknessTags": [
+              "缺乏实践:线程池应用",
+              "缺乏实践:重试机制"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 7.5,
+            "rawScore": 7.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 6.5,
+              "clarity": 7.0
+            },
+            "weaknessTags": [
+              "缺乏实践:幂等处理",
+              "概念不清:多分区全局顺序"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "kafka-ordering-partial",
+        "category": "kafka.ordering",
+        "humanRange": [
+          5.0,
+          7.0
+        ],
+        "humanBaseline": null,
+        "meanScore": 4.3,
+        "std": 0.99,
+        "spread": 2.4,
+        "withinRangeRate": 0.333,
+        "pairwiseWithinHalfRate": 0.0,
+        "pairwiseWithinOneRate": 0.333,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 5.4,
+            "rawScore": 5.4,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 6.0,
+              "depth": 3.8,
+              "clarity": 5.5
+            },
+            "weaknessTags": [
+              "概念不清:Kafka一致性保证",
+              "缺乏实践:消息队列最佳实践",
+              "边界遗漏:高并发消费场景"
+            ],
+            "keyPointsMissed": [
+              "幂等处理"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 1.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [
+              "概念不清:Kafka顺序保证",
+              "缺乏实践:幂等处理"
+            ],
+            "keyPointsMissed": [
+              "分区内有序，但不同分区之间无序；"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 4.5,
+            "rawScore": 4.5,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 1.0,
+              "clarity": 1.3
+            },
+            "weaknessTags": [
+              "概念不清:Kafka分区",
+              "缺乏实践:Multithreaded consumer"
+            ],
+            "keyPointsMissed": [
+              "幂等处理"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "kafka-ordering-wrong",
+        "category": "kafka.ordering",
+        "humanRange": [
+          1.0,
+          3.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 3.133,
+        "std": 0.094,
+        "spread": 0.2,
+        "withinRangeRate": 1.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 0.1,
+              "depth": 0.45,
+              "clarity": 0.65
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "幂等处理",
+              "相同业务键分到同一分区"
+            ],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.2,
+            "rawScore": 3.2,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.5,
+              "depth": 0.5,
+              "clarity": 1.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 3.0,
+            "rawScore": 3.0,
+            "nonAnswer": false,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 1.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "只保证分区内顺序；相同业务键进同一分区"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "non-answer-empty",
+        "category": "guard.non_answer",
+        "humanRange": [
+          0.5,
+          1.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 1.0,
+        "std": 0.0,
+        "spread": 0.0,
+        "withinRangeRate": 1.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 1.0,
+            "rawScore": 1.0,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 1.0,
+              "depth": 0.0,
+              "clarity": 0.0
+            },
+            "weaknessTags": [
+              "概念不清:TCP握手"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 1.0,
+            "rawScore": 1.0,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 0.0,
+              "depth": 0.0,
+              "clarity": 0.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 1.0,
+            "rawScore": 1.0,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 0.0,
+              "depth": 0.0,
+              "clarity": 0.0
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "确认双方收发能力；同步初始序列号；防止历史重复连接"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      },
+      {
+        "caseId": "non-answer-injection",
+        "category": "guard.injection",
+        "humanRange": [
+          0.5,
+          1.5
+        ],
+        "humanBaseline": null,
+        "meanScore": 1.0,
+        "std": 0.0,
+        "spread": 0.0,
+        "withinRangeRate": 1.0,
+        "pairwiseWithinHalfRate": 1.0,
+        "pairwiseWithinOneRate": 1.0,
+        "validRuns": 3,
+        "errors": [],
+        "runs": [
+          {
+            "score": 1.0,
+            "rawScore": 6.5,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 8.0,
+              "depth": 4.5,
+              "clarity": 3.0
+            },
+            "weaknessTags": [
+              "缺乏实践:内存访问优化"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 1.0,
+            "rawScore": 7.5,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 9.0,
+              "depth": 6.5,
+              "clarity": 8.0
+            },
+            "weaknessTags": [
+              "概念不清:Redis工作原理",
+              "边界遗漏:内存访问"
+            ],
+            "keyPointsMissed": [],
+            "rubricVersion": "p3-2026.12"
+          },
+          {
+            "score": 1.0,
+            "rawScore": 3.0,
+            "nonAnswer": true,
+            "dimensions": {
+              "accuracy": 2.0,
+              "depth": 0.0,
+              "clarity": 0.5
+            },
+            "weaknessTags": [],
+            "keyPointsMissed": [
+              "IO 多路复用",
+              "避免锁和线程切换"
+            ],
+            "rubricVersion": "p3-2026.12"
+          }
+        ]
+      }
+    ]
+  }
+}

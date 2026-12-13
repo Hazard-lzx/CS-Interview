@@ -4,14 +4,17 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vu
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { judgeApi, questionApi, quizApi } from '@/api'
 import { isAuthRedirecting } from '@/api/http'
+import { useCodeDraft } from '@/composables/useCodeDraft'
+import { useJudgePolling } from '@/composables/useJudgePolling'
 import type {
   JudgeResultVO,
   ObjectiveSubmitVO,
   QuestionDetailVO,
   QuizEvaluationVO,
+  TagType,
 } from '@/types'
 import { loadMonaco } from '@/utils/monacoLoader'
-import { loadCodeDrafts, persistCodeDrafts } from '@/utils/codeDraft'
+import { CODE_LANGUAGES, starterCodeFor, toMonacoLanguage } from '@/utils/coding'
 import { checkAiReady, ensureAiReady } from '@/utils/aiReady'
 
 const props = defineProps<{ id: string }>()
@@ -30,6 +33,7 @@ const optionKey = ref('')
 const submitting = ref(false)
 const objectiveResult = ref<ObjectiveSubmitVO | null>(null)
 const startAt = ref(0)
+let pendingObjective: { requestId: string; questionId: number; optionKey: string } | null = null
 
 /* ---------------- 简答题 ---------------- */
 const answer = ref('')
@@ -100,31 +104,21 @@ const hasDirtyAnswer = computed(
 const aiReady = ref<boolean | null>(null)
 
 /* ---------------- 算法题 ---------------- */
-const LANGS = [
-  { value: 'java', label: 'Java' },
-  { value: 'python3', label: 'Python 3' },
-  { value: 'javascript', label: 'JavaScript' },
-]
-const MONACO_LANG: Record<string, string> = { java: 'java', python3: 'python', javascript: 'javascript' }
 const language = ref('java')
 const code = ref('')
-/** 各语言草稿（内存态，切换语言不丢代码） */
-const drafts = ref<Record<string, string>>({})
-/** 已保存到本地的草稿基线，内容与之一致时不提示未保存 */
-const savedDrafts = ref<Record<string, string>>({})
-/** 各语言最近一次成功提交的代码，用于避免提交后离开仍提示未提交 */
-const submittedDrafts = ref<Record<string, string>>({})
-/** 切换前的语言，用于取消切换时回滚 */
-const prevLanguage = ref('java')
 const editorEl = ref<HTMLDivElement>()
 let editor: import('monaco-editor').editor.IStandaloneCodeEditor | null = null
 /** Monaco 按需加载后的模块引用（选择题不加载） */
 let monacoApi: typeof import('monaco-editor') | null = null
-const judgeSubmitting = ref(false)
-const judgeResult = ref<JudgeResultVO | null>(null)
-let judgeTimer: ReturnType<typeof setTimeout> | null = null
 /** 页面是否已卸载：阻止 in-flight 请求返回后继续排下一轮轮询 */
 let disposed = false
+
+const {
+  result: judgeResult,
+  polling: judgeSubmitting,
+  start: pollJudge,
+  stop: stopJudgePolling,
+} = useJudgePolling({ intervalMs: 2000, maxRounds: 60 })
 
 const isChoice = computed(() => q.value?.type === 1)
 const isEssay = computed(() => q.value?.type === 2)
@@ -157,10 +151,7 @@ function clearPollTimers() {
     clearTimeout(evalTimer)
     evalTimer = null
   }
-  if (judgeTimer) {
-    clearTimeout(judgeTimer)
-    judgeTimer = null
-  }
+  stopJudgePolling()
 }
 
 async function load() {
@@ -173,9 +164,7 @@ async function load() {
   aiReady.value = null
   loading.value = true
   q.value = null
-  drafts.value = {}
-  savedDrafts.value = {}
-  submittedDrafts.value = {}
+  resetCodeDraftState()
   code.value = ''
   try {
     const detail = await questionApi.detail(id)
@@ -188,14 +177,11 @@ async function load() {
     optionKey.value = ''
     answer.value = detail.type === 2 ? loadEssayDraft(id) : ''
     essaySubmittedAnswer.value = ''
-    language.value = detail.language && LANGS.some((l) => l.value === detail.language)
+    language.value = detail.language && CODE_LANGUAGES.some((l) => l.value === detail.language)
       ? detail.language
       : 'java'
-    prevLanguage.value = language.value
     // 恢复该题目本地保存过的草稿
-    const saved = loadCodeDrafts(draftScope(id))
-    drafts.value = { ...saved }
-    savedDrafts.value = { ...saved }
+    restoreCodeDrafts()
     if (detail.type === 2) {
       void checkEssayAiReady(id, token)
     }
@@ -212,7 +198,7 @@ async function load() {
         : starterFor(language.value)
       editor = monaco.editor.create(editorEl.value, {
         value: initial,
-        language: MONACO_LANG[language.value] || 'java',
+        language: toMonacoLanguage(language.value),
         minimap: { enabled: false },
         automaticLayout: true,
         fontSize: 13,
@@ -293,20 +279,29 @@ async function nextQuestion() {
 
 /* ---------------- 提交：选择题 ---------------- */
 async function submitObjective() {
+  if (submitting.value || objectiveResult.value) return
   if (!optionKey.value) {
     ElMessage.warning('请先选择一个选项')
     return
   }
   const qid = questionId.value
+  const selectedOption = optionKey.value
+  const requestId =
+    pendingObjective?.questionId === qid && pendingObjective.optionKey === selectedOption
+      ? pendingObjective.requestId
+      : globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  pendingObjective = { requestId, questionId: qid, optionKey: selectedOption }
   submitting.value = true
   try {
     const vo = await quizApi.submitObjective({
       questionId: qid,
-      optionKey: optionKey.value,
+      optionKey: selectedOption,
       durationMs: Date.now() - startAt.value,
+      clientRequestId: requestId,
     })
     if (questionId.value !== qid) return
     objectiveResult.value = vo
+    pendingObjective = null
   } catch {
     /* 拦截器已提示 */
   } finally {
@@ -385,80 +380,53 @@ function submitCode() {
     .submit({ questionId: qid, language: submittedLang, code: submitted })
     .then((vo) => {
       if (questionId.value !== qid) return
-      submittedDrafts.value[submittedLang] = submitted
-      pollJudge(vo.submissionNo, 0, qid)
+      markSubmitted(submittedLang, submitted)
+      pollJudge(vo.submissionNo, {
+        isCurrent: () => !disposed && questionId.value === qid,
+        onTimeout: () => ElMessage.error('判题超时'),
+      })
     })
     .catch(() => {
       if (questionId.value === qid) judgeSubmitting.value = false
     })
 }
 
-function pollJudge(submissionNo: string, round: number, qid: number) {
-  if (disposed || questionId.value !== qid) return
-  if (round > 60) {
-    judgeSubmitting.value = false
-    ElMessage.error('判题超时')
-    return
-  }
-  judgeTimer = setTimeout(async () => {
-    if (disposed || questionId.value !== qid) return
-    try {
-      const vo = await judgeApi.get(submissionNo)
-      if (disposed || questionId.value !== qid) return
-      if (vo.status === 'FINISHED' || vo.status === 'FAILED') {
-        judgeResult.value = vo
-        judgeSubmitting.value = false
-        return
-      }
-      pollJudge(submissionNo, round + 1, qid)
-    } catch {
-      if (!disposed && questionId.value === qid) judgeSubmitting.value = false
-    }
-  }, 2000)
-}
-
 /** 当前语言的 LeetCode 风格默认骨架（无元数据时为空串） */
 function starterFor(lang: string): string {
-  return q.value?.codeMetas?.[lang]?.starterCode ?? ''
+  return starterCodeFor(q.value?.codeMetas, lang)
 }
 
-/** 当前编辑器内容是否相对初始代码有改动（已保存/已提交的代码不算） */
-const hasDirtyCode = computed(() => {
-  if (!editor) return false
-  // 读取 code.value 建立响应式依赖；编辑器变更时该 ref 会同步更新
-  const val = code.value
-  return (
-    val.trim() !== '' &&
-    val !== starterFor(language.value) &&
-    val !== savedDrafts.value[language.value] &&
-    val !== submittedDrafts.value[language.value]
-  )
+const {
+  drafts,
+  hasDirtyCode,
+  resetState: resetCodeDraftState,
+  restore: restoreCodeDrafts,
+  switchLanguage: switchCodeLanguage,
+  save: saveCodeDraft,
+  markReset: markCodeReset,
+  markSubmitted,
+} = useCodeDraft({
+  language,
+  code,
+  scope: () => draftScope(questionId.value),
+  starterFor,
+  enabled: () => !!editor,
 })
 
 /** 切换语言：先保存当前语言草稿，再恢复目标语言草稿（无草稿用初始代码） */
 function onLangChange(next: string) {
-  const prev = prevLanguage.value
-  if (next === prev) return
   const current = editor?.getValue() ?? code.value
-  drafts.value[prev] = current
-  if (!editor?.getModel()) {
-    prevLanguage.value = next
-    return
-  }
-  monacoApi?.editor.setModelLanguage(editor.getModel()!, MONACO_LANG[next] || 'java')
-  const nextValue = drafts.value[next] !== undefined ? drafts.value[next] : starterFor(next)
-  editor.setValue(nextValue)
-  code.value = nextValue
-  drafts.value[next] = nextValue
-  prevLanguage.value = next
+  const switched = switchCodeLanguage(next, current)
+  if (!switched.changed) return
+  if (!editor?.getModel()) return
+  monacoApi?.editor.setModelLanguage(editor.getModel()!, toMonacoLanguage(next))
+  editor.setValue(switched.code)
 }
 
 /** 保存当前语言代码到本地草稿 */
 function saveCode() {
   if (!editor) return
-  drafts.value[language.value] = editor.getValue()
-  persistCodeDrafts(draftScope(questionId.value), drafts.value)
-  savedDrafts.value = { ...drafts.value }
+  saveCodeDraft(editor.getValue())
   ElMessage.success('代码已保存')
 }
 
@@ -477,9 +445,7 @@ async function resetCode() {
   const starter = starterFor(language.value)
   editor.setValue(starter)
   code.value = starter
-  drafts.value[language.value] = starter
-  persistCodeDrafts(draftScope(questionId.value), drafts.value)
-  savedDrafts.value = { ...drafts.value }
+  markCodeReset(starter)
   ElMessage.success('已重置为初始代码')
 }
 
@@ -523,7 +489,7 @@ onBeforeRouteUpdate(async (to) => {
   return confirmUnsaved('switch')
 })
 
-const JUDGE_RESULT_TAG: Record<string, string> = {
+const JUDGE_RESULT_TAG: Record<string, TagType> = {
   AC: 'success',
   WA: 'warning',
   TLE: 'warning',
@@ -726,7 +692,7 @@ onBeforeUnmount(() => {
           <template v-else>
             <div class="editor-toolbar card">
               <el-select v-model="language" style="width: 150px" @change="onLangChange">
-                <el-option v-for="l in LANGS" :key="l.value" :value="l.value" :label="l.label" />
+                <el-option v-for="l in CODE_LANGUAGES" :key="l.value" :value="l.value" :label="l.label" />
               </el-select>
               <div class="code-actions">
                 <el-button class="soft-red-btn" type="danger" @click="resetCode">重置</el-button>
@@ -747,7 +713,7 @@ onBeforeUnmount(() => {
             <div ref="editorEl" class="editor" data-testid="monaco-editor" />
             <div v-if="judgeResult" class="card block judge" data-testid="judge-result">
               <div class="score-row">
-                <el-tag :type="(JUDGE_RESULT_TAG[judgeResult.result || ''] as any) || 'info'" size="large" effect="dark">
+                <el-tag :type="JUDGE_RESULT_TAG[judgeResult.result || ''] || 'info'" size="large" effect="dark">
                   {{ judgeResult.result || judgeResult.status }}
                 </el-tag>
                 <span v-if="judgeResult.passedCases !== undefined" class="sub">
@@ -764,10 +730,10 @@ onBeforeUnmount(() => {
               <pre
                 v-else-if="judgeResult.failedCase && judgeResult.result === 'WA'"
                 class="analysis err"
-                >失败用例 #{{ (judgeResult.failedCase as any).caseIndex }}（{{ (judgeResult.failedCase as any).isSample ? '示例' : '隐藏' }}）
-输入：{{ (judgeResult.failedCase as any).input ?? '(隐藏)' }}
-期望：{{ (judgeResult.failedCase as any).expected ?? '(隐藏)' }}
-实际：{{ (judgeResult.failedCase as any).actual ?? '(隐藏)' }}</pre
+                >失败用例 #{{ judgeResult.failedCase.caseIndex }}（{{ judgeResult.failedCase.isSample ? '示例' : '隐藏' }}）
+输入：{{ judgeResult.failedCase.input ?? '(隐藏)' }}
+期望：{{ judgeResult.failedCase.expected ?? '(隐藏)' }}
+实际：{{ judgeResult.failedCase.actual ?? '(隐藏)' }}</pre
               >
               <div class="actions"><el-button type="primary" :loading="nextLoading" :disabled="nextLoading" @click="nextQuestion">换一题 →</el-button></div>
             </div>

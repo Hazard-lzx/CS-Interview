@@ -1,6 +1,7 @@
 package com.csinterview.question.service;
 
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.question.dto.QuizSubmitEssayDTO;
 import com.csinterview.common.pojo.question.dto.QuizSubmitObjectiveDTO;
@@ -21,6 +22,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -71,6 +73,14 @@ public class QuizService {
                 .map(QuestionOption::getOptionKey).findFirst()
                 .orElseThrow(() -> new BizException(ErrorCode.INTERNAL_ERROR, "该题缺少正确答案配置"));
         boolean isCorrect = submitted.equals(correctKey);
+        if (!StringUtils.hasText(dto.getClientRequestId())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "clientRequestId 不能为空");
+        }
+        String clientRequestId = dto.getClientRequestId().trim();
+        QuizRecord existing = findObjectiveRecord(userId, clientRequestId);
+        if (existing != null) {
+            return reuseObjectiveResult(existing, q, submitted, correctKey);
+        }
 
         QuizRecord record = new QuizRecord();
         record.setUserId(userId);
@@ -78,7 +88,16 @@ public class QuizService {
         record.setAnswerContent(submitted);
         record.setIsCorrect(isCorrect ? 1 : 0);
         record.setDurationMs(dto.getDurationMs());
-        quizRecordMapper.insert(record);
+        record.setClientRequestId(clientRequestId);
+        try {
+            quizRecordMapper.insert(record);
+        } catch (DuplicateKeyException e) {
+            existing = findObjectiveRecord(userId, clientRequestId);
+            if (existing == null) {
+                throw e;
+            }
+            return reuseObjectiveResult(existing, q, submitted, correctKey);
+        }
 
         // 错题本流转：错 → 收录；对 → 自动消灭已有错题
         if (isCorrect) {
@@ -90,11 +109,32 @@ public class QuizService {
         messageProducer.sendQuizBehaviorEvents(
                 userId, q.getId(), isCorrect ? 1 : 0, isCorrect ? 100.0 : 0.0, record.getId());
 
+        return toObjectiveVO(record, q, correctKey);
+    }
+
+    private QuizRecord findObjectiveRecord(Long userId, String clientRequestId) {
+        return quizRecordMapper.selectOne(new LambdaQueryWrapper<QuizRecord>()
+                .eq(QuizRecord::getUserId, userId)
+                .eq(QuizRecord::getClientRequestId, clientRequestId)
+                .last("LIMIT 1"));
+    }
+
+    private ObjectiveSubmitVO reuseObjectiveResult(QuizRecord record, Question question,
+                                                   String submitted, String correctKey) {
+        if (!record.getQuestionId().equals(question.getId())
+                || !submitted.equals(record.getAnswerContent())) {
+            throw new BizException(ErrorCode.BAD_REQUEST,
+                    "clientRequestId 已用于其他答案，请为新答案生成新的 clientRequestId");
+        }
+        return toObjectiveVO(record, question, correctKey);
+    }
+
+    private ObjectiveSubmitVO toObjectiveVO(QuizRecord record, Question question, String correctKey) {
         ObjectiveSubmitVO vo = new ObjectiveSubmitVO();
         vo.setRecordId(record.getId());
-        vo.setIsCorrect(isCorrect);
+        vo.setIsCorrect(Integer.valueOf(1).equals(record.getIsCorrect()));
         vo.setCorrectOptionKey(correctKey);
-        vo.setAnalysis(q.getAnalysis());
+        vo.setAnalysis(question.getAnalysis());
         return vo;
     }
 
@@ -195,7 +235,7 @@ public class QuizService {
     // ==================== 记录与统计 ====================
 
     public PageResult<QuizRecordVO> myRecords(Long userId, Integer type, LocalDate start, LocalDate end,
-                                              long pageNum, int pageSize) {
+                                              PageParam pageParam) {
         LocalDateTime startAt = start == null ? null : start.atStartOfDay();
         LocalDateTime endAt = end == null ? null : end.atTime(23, 59, 59);
         long total = quizRecordMapper.countRecordsPage(userId, type, startAt, endAt);
@@ -203,7 +243,7 @@ public class QuizService {
             return PageResult.empty();
         }
         List<QuizRecord> rows = quizRecordMapper.selectRecordsPage(userId, type, startAt, endAt,
-                (pageNum - 1) * pageSize, pageSize);
+                pageParam.getOffset(), (int) pageParam.getEffectivePageSize());
         Map<Long, Question> questions = rows.stream()
                 .map(QuizRecord::getQuestionId).distinct().toList()
                 .stream().collect(Collectors.toMap(id -> id, id -> questionMapper.selectById(id)));

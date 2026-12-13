@@ -2,6 +2,7 @@ package com.csinterview.question.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.question.dto.CorrectionHandleDTO;
 import com.csinterview.common.pojo.question.dto.QuestionCorrectionDTO;
@@ -45,28 +46,28 @@ public class QuestionCorrectionService {
     }
 
     /** 我的纠错提交列表 */
-    public PageResult<QuestionCorrectionVO> myList(Long userId, long offset, int pageSize) {
+    public PageResult<QuestionCorrectionVO> myList(Long userId, PageParam pageParam) {
         return pageQuery(new LambdaQueryWrapper<QuestionCorrection>()
                 .eq(QuestionCorrection::getUserId, userId)
-                .orderByDesc(QuestionCorrection::getId), offset, pageSize);
+                .orderByDesc(QuestionCorrection::getId), pageParam);
     }
 
     /** 管理端：按状态分页查询（null=全部） */
-    public PageResult<QuestionCorrectionVO> adminList(Integer status, long offset, int pageSize) {
+    public PageResult<QuestionCorrectionVO> adminList(Integer status, PageParam pageParam) {
         return pageQuery(new LambdaQueryWrapper<QuestionCorrection>()
                 .eq(status != null, QuestionCorrection::getStatus, status)
                 .orderByAsc(QuestionCorrection::getStatus)
-                .orderByDesc(QuestionCorrection::getId), offset, pageSize);
+                .orderByDesc(QuestionCorrection::getId), pageParam);
     }
 
     /** 管理端：某题的纠错列表 */
     public PageResult<QuestionCorrectionVO> adminListByQuestion(Long questionId, Integer status,
-                                                                long offset, int pageSize) {
+                                                                PageParam pageParam) {
         return pageQuery(new LambdaQueryWrapper<QuestionCorrection>()
                 .eq(QuestionCorrection::getQuestionId, questionId)
                 .eq(status != null, QuestionCorrection::getStatus, status)
                 .orderByAsc(QuestionCorrection::getStatus)
-                .orderByDesc(QuestionCorrection::getId), offset, pageSize);
+                .orderByDesc(QuestionCorrection::getId), pageParam);
     }
 
     /** 管理端处理：采纳（1）/驳回（2） */
@@ -88,12 +89,12 @@ public class QuestionCorrectionService {
     }
 
     private PageResult<QuestionCorrectionVO> pageQuery(LambdaQueryWrapper<QuestionCorrection> w,
-                                                       long offset, int pageSize) {
+                                                       PageParam pageParam) {
         long total = correctionMapper.selectCount(w);
         if (total == 0) {
             return PageResult.empty();
         }
-        w.last("LIMIT " + offset + "," + pageSize);
+        w.last("LIMIT " + pageParam.getOffset() + "," + pageParam.getEffectivePageSize());
         List<QuestionCorrection> rows = correctionMapper.selectList(w);
 
         Map<Long, String> titles = rows.stream()

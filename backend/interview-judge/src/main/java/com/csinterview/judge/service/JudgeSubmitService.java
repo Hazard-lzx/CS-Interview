@@ -1,7 +1,9 @@
 package com.csinterview.judge.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.judge.dto.JudgeSubmitDTO;
 import com.csinterview.common.pojo.judge.entity.JudgeTask;
@@ -12,11 +14,12 @@ import com.csinterview.common.result.R;
 import com.csinterview.judge.config.KafkaTopicConfig;
 import com.csinterview.judge.feign.QuestionInternalClient;
 import com.csinterview.judge.mapper.JudgeTaskMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -43,15 +47,14 @@ public class JudgeSubmitService {
     private final QuestionInternalClient questionClient;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
-
-    @Value("${internal-token}")
-    private String internalToken;
+    private final InternalTokenProperties internalTokenProperties;
 
     /** 提交：校验题目存在（Feign 轻校验）→ 落库 → 发 Kafka → 返回排队凭据 */
     public JudgeResultVO submit(long userId, JudgeSubmitDTO dto) {
         // 提交前轻校验题目为算法题且有用例（坏 questionId 立即 404，不等异步 SE）
         try {
-            R<InternalQuestionCasesVO> r = questionClient.testCases(dto.getQuestionId(), internalToken);
+            R<InternalQuestionCasesVO> r = questionClient.testCases(
+                    dto.getQuestionId(), internalTokenProperties.getToken());
             if (r == null || !r.isOk() || r.getData() == null
                     || r.getData().getCases() == null || r.getData().getCases().isEmpty()) {
                 throw new BizException(ErrorCode.NOT_FOUND, "算法题不存在或无测试用例");
@@ -91,10 +94,9 @@ public class JudgeSubmitService {
 
     /** 我的提交记录分页（selectCount + LIMIT 手动分页，项目未配分页拦截器；questionId/sessionId 可选过滤） */
     public PageResult<JudgeResultVO> mySubmissions(long userId, Long questionId, Long sessionId,
-                                                   long pageNum, long pageSize) {
-        long page = Math.max(1, pageNum);
-        int size = (int) Math.min(100, Math.max(1, pageSize));
-        long offset = (page - 1) * size;
+                                                   PageParam pageParam) {
+        long offset = pageParam.getOffset();
+        int size = (int) pageParam.getEffectivePageSize();
         LambdaQueryWrapper<JudgeTask> cond = new LambdaQueryWrapper<JudgeTask>()
                 .eq(JudgeTask::getUserId, userId)
                 .eq(questionId != null, JudgeTask::getQuestionId, questionId)
@@ -147,7 +149,21 @@ public class JudgeSubmitService {
         vo.setMaxMemoryKb(task.getMaxMemoryKb());
         vo.setCompileError(task.getCompileError());
         vo.setRuntimeError(task.getRuntimeError());
+        vo.setFailedCase(parseFailedCase(task.getFailedCase(), task.getSubmissionNo()));
         return vo;
+    }
+
+    private Map<String, Object> parseFailedCase(String json, String submissionNo) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {
+            });
+        } catch (JsonProcessingException e) {
+            log.warn("parse judge failedCase failed, submissionNo={}", submissionNo, e);
+            return null;
+        }
     }
 
     /** 对外编号：yyyyMMddHHmmss + 6 位随机 hex（示例 20261021_ab12cd） */

@@ -8,6 +8,7 @@ import type {
   KnowledgePointTreeNode,
   PageResult,
   QuestionListVO,
+  TagType,
   WrongBookVO,
 } from '@/types'
 
@@ -15,7 +16,7 @@ const router = useRouter()
 const route = useRoute()
 
 const TYPE_LABEL: Record<number, string> = { 1: '选择', 2: '简答', 3: '算法' }
-const TYPE_TAG: Record<number, string> = { 1: '', 2: 'success', 3: 'warning' }
+const TYPE_TAG: Record<number, TagType> = { 1: 'primary', 2: 'success', 3: 'warning' }
 const DIFF_LABEL: Record<number, string> = { 1: '简单', 2: '中等', 3: '困难' }
 const DIFF_TAG: Record<number, string> = { 1: 'success', 2: 'warning', 3: 'danger' }
 
@@ -471,7 +472,7 @@ onBeforeUnmount(() => {
           </el-table-column>
           <el-table-column label="题型" width="90">
             <template #default="{ row }">
-              <el-tag :type="(TYPE_TAG[row.type] as any)" size="small" effect="plain">{{
+              <el-tag :type="TYPE_TAG[row.type]" size="small" effect="plain">{{
                 TYPE_LABEL[row.type]
               }}</el-tag>
             </template>
@@ -583,7 +584,7 @@ onBeforeUnmount(() => {
           </el-table-column>
           <el-table-column label="题型" width="90">
             <template #default="{ row }">
-              <el-tag :type="(TYPE_TAG[row.type] as any)" size="small" effect="plain">{{ TYPE_LABEL[row.type] }}</el-tag>
+              <el-tag :type="TYPE_TAG[row.type]" size="small" effect="plain">{{ TYPE_LABEL[row.type] }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="知识点" min-width="200">

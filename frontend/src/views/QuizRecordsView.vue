@@ -2,13 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { quizApi } from '@/api'
-import type { PageResult, QuizEvaluationVO, QuizRecordVO, QuizStatsVO } from '@/types'
+import type { PageResult, QuizEvaluationVO, QuizRecordVO, QuizStatsVO, TagType } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 
 const TYPE_LABEL: Record<number, string> = { 1: '选择', 2: '简答', 3: '算法' }
-const TYPE_TAG: Record<number, string> = { 1: '', 2: 'success', 3: 'warning' }
+const TYPE_TAG: Record<number, TagType> = { 1: 'primary', 2: 'success', 3: 'warning' }
 const VERDICT_LABEL: Record<string, string> = { correct: '优秀', partial: '部分命中', wrong: '未掌握' }
 const DAY_OPTIONS = [7, 30, 90]
 const DEFAULT_DAYS = 30
@@ -274,7 +274,7 @@ function stopEvalPolling() {
   evalTimer = null
 }
 
-function verdictTag(verdict: string | null) {
+function verdictTag(verdict: string | null): TagType {
   if (verdict === 'correct') return 'success'
   if (verdict === 'partial') return 'warning'
   if (verdict === 'wrong') return 'danger'
@@ -464,7 +464,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="题型" width="90">
           <template #default="{ row }">
-            <el-tag :type="(TYPE_TAG[row.type] as any) || 'info'" size="small" effect="plain">
+            <el-tag :type="TYPE_TAG[row.type] || 'info'" size="small" effect="plain">
               {{ TYPE_LABEL[row.type] || '未知' }}
             </el-tag>
           </template>
@@ -571,7 +571,7 @@ onMounted(() => {
                 <span class="eval-score-num">{{ evalData.score }}</span>
                 <span class="eval-score-unit">分</span>
               </div>
-              <el-tag size="large" effect="dark" :type="(verdictTag(evalData.verdict) as any)">
+              <el-tag size="large" effect="dark" :type="verdictTag(evalData.verdict)">
                 {{ VERDICT_LABEL[evalData.verdict || ''] || evalData.verdict }}
               </el-tag>
             </div>

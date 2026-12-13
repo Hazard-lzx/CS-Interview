@@ -4,13 +4,39 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { interviewApi, judgeApi, questionApi } from '@/api'
 import { isAuthRedirecting } from '@/api/http'
+import { useCodeDraft } from '@/composables/useCodeDraft'
+import { useJudgePolling } from '@/composables/useJudgePolling'
 import { connectSse, type SseConnection } from '@/sse'
-import type { CodingInterrupt, InterviewDetailVO, InterviewReportVO, JudgeResultVO, JudgeUpdate, MessageVO } from '@/types'
+import type {
+  CodingInterrupt,
+  InterviewDetailVO,
+  InterviewFinalEvent,
+  InterviewReportVO,
+  JudgeResultVO,
+  JudgeUpdate,
+  MessageDoneEvent,
+  MessageVO,
+  SseErrorEvent,
+  StageEvent,
+  TagType,
+  TokenEvent,
+} from '@/types'
 import { loadMonaco } from '@/utils/monacoLoader'
-import { clearCodeDrafts, loadCodeDrafts, persistCodeDrafts } from '@/utils/codeDraft'
+import { codeLanguageLabel, toMonacoLanguage } from '@/utils/coding'
 
 /** 报告弹窗按需加载：不点报告不下载 ECharts */
 const ReportDialog = defineAsyncComponent(() => import('@/components/ReportDialog.vue'))
+
+interface InterviewStreamEvents {
+  open: Record<string, never>
+  stage: StageEvent
+  token: TokenEvent
+  message_done: MessageDoneEvent
+  interrupt: CodingInterrupt
+  judge_update: JudgeUpdate
+  final: InterviewFinalEvent
+  error: SseErrorEvent
+}
 
 const props = defineProps<{ id: string }>()
 const sessionId = Number(props.id)
@@ -25,6 +51,10 @@ const STAGE_LABEL: Record<string, string> = {
   followup: '追问',
   coding: '算法手撕',
   closing: '收尾',
+}
+
+function stageIndex(name: string): number {
+  return STAGES.findIndex((stage) => stage === name)
 }
 
 /* ---------------- 状态 ---------------- */
@@ -44,6 +74,13 @@ const inputText = ref('')
 const sending = ref(false)
 /** 同一次用户发言断线重试复用 requestId；成功应答后清空 */
 let pendingSend: { requestId: string; content: string } | null = null
+let pendingCodeSubmit: {
+  requestId: string
+  action: 'submit' | 'skip'
+  questionId?: number
+  code: string
+  language: string
+} | null = null
 
 /** 算法题中断态（interrupt 事件） */
 const coding = ref<CodingInterrupt | null>(null)
@@ -51,12 +88,6 @@ const coding = ref<CodingInterrupt | null>(null)
 const codingCollapsed = ref(false)
 const code = ref('')
 const language = ref('java')
-/** 各语言草稿（内存态，切换语言不丢代码） */
-const drafts = ref<Record<string, string>>({})
-/** 已保存到本地的草稿基线，内容与之一致时不提示未保存 */
-const savedDrafts = ref<Record<string, string>>({})
-/** 切换前的语言，用于取消切换时回滚 */
-const prevLanguage = ref('java')
 /** 当前算法题各语言的 LeetCode 风格起始代码 */
 const starterMap = ref<Record<string, string>>({})
 const submittingCode = ref(false)
@@ -66,10 +97,12 @@ const codingSubmitted = ref(false)
 const judgeUpdate = ref<JudgeUpdate | null>(null)
 
 /** 自测运行：走练习判题接口，不占用面试的一次性提交 */
-const selfTesting = ref(false)
-const selfTestResult = ref<JudgeResultVO | null>(null)
-let selfTestTimer: ReturnType<typeof setTimeout> | null = null
-let selfTestSeq = 0
+const {
+  result: selfTestResult,
+  polling: selfTesting,
+  start: pollSelfTest,
+  stop: stopSelfTest,
+} = useJudgePolling({ intervalMs: 1500, maxRounds: 60 })
 
 /** 报告 */
 const reportVisible = ref(false)
@@ -109,15 +142,9 @@ const editorEl = ref<HTMLDivElement>()
 let editor: import('monaco-editor').editor.IStandaloneCodeEditor | null = null
 /** Monaco 按需加载后的模块引用（未进入手撕环节不加载） */
 let monacoApi: typeof import('monaco-editor') | null = null
-const LANG_MAP: Record<string, string> = { java: 'java', python3: 'python', javascript: 'javascript' }
-const LANG_LABEL: Record<string, string> = { java: 'Java', python3: 'Python 3', javascript: 'JavaScript' }
-
-function langToMonaco(lang: string): string {
-  return LANG_MAP[lang] || 'java'
-}
 
 function editorLang(): string {
-  return langToMonaco(language.value)
+  return toMonacoLanguage(language.value)
 }
 
 function starterFor(lang: string): string {
@@ -128,6 +155,26 @@ function starterFor(lang: string): string {
 function draftScope(questionId: number): string {
   return `interview:${sessionId}:${questionId}`
 }
+
+const {
+  drafts,
+  hasDirtyCode,
+  resetState: resetCodeDraftState,
+  restore: restoreCodeDrafts,
+  switchLanguage: switchCodeLanguage,
+  save: saveCodeDraft,
+  markReset: markCodeReset,
+  clearStored: clearStoredCodeDrafts,
+} = useCodeDraft({
+  language,
+  code,
+  scope: () => {
+    const questionId = coding.value?.questionId
+    return questionId == null ? null : draftScope(questionId)
+  },
+  starterFor,
+  enabled: () => !!editor && !codingSubmitted.value,
+})
 
 /** 起始代码迟到的场景：仅当编辑器仍为空白时才填充，避免覆盖用户已写内容 */
 function applyStarterIfPristine() {
@@ -167,6 +214,7 @@ watch(coding, async (val) => {
     // 结束/跳过/新阶段后卸载编辑器，下一次手撕重新挂载
     stopSelfTest()
     selfTestResult.value = null
+    resetCodeDraftState()
     editor?.dispose()
     editor = null
     codingSubmitted.value = false
@@ -175,13 +223,9 @@ watch(coding, async (val) => {
   stopSelfTest()
   selfTestResult.value = null
   codingSubmitted.value = false
-  drafts.value = {}
-  savedDrafts.value = {}
+  resetCodeDraftState()
   code.value = ''
-  prevLanguage.value = language.value
-  const saved = val.questionId != null ? loadCodeDrafts(draftScope(val.questionId)) : {}
-  drafts.value = { ...saved }
-  savedDrafts.value = { ...saved }
+  restoreCodeDrafts()
   // 只有真正进入算法手撕才加载 Monaco；等待期间若已离开该题则放弃挂载
   const monaco = await loadMonaco()
   if (coding.value !== val) return
@@ -216,43 +260,20 @@ watch(coding, async (val) => {
   monaco.editor.setModelLanguage(editor.getModel()!, editorLang())
 })
 
-/** 当前编辑器内容是否相对初始代码有改动（已保存的代码不算） */
-const hasDirtyCode = computed(() => {
-  if (!coding.value || codingSubmitted.value || !editor) return false
-  // 读取 code.value 建立响应式依赖；编辑器变更时该 ref 会同步更新
-  const val = code.value
-  return (
-    val.trim() !== '' &&
-    val !== starterFor(language.value) &&
-    val !== savedDrafts.value[language.value]
-  )
-})
-
 /** 切换语言：先保存当前语言草稿，再恢复目标语言草稿（无草稿用初始代码） */
-async function onLangChange(next: string) {
-  const prev = prevLanguage.value
-  if (codingSubmitted.value || next === prev) return
+function onLangChange(next: string) {
+  if (codingSubmitted.value) return
   const current = editor?.getValue() ?? code.value
-  drafts.value[prev] = current
-  if (!editor?.getModel()) {
-    prevLanguage.value = next
-    return
-  }
-  monacoApi?.editor.setModelLanguage(editor.getModel()!, langToMonaco(next))
-  const nextValue = drafts.value[next] !== undefined ? drafts.value[next] : starterFor(next)
-  editor.setValue(nextValue)
-  code.value = nextValue
-  drafts.value[next] = nextValue
-  prevLanguage.value = next
+  const switched = switchCodeLanguage(next, current)
+  if (!switched.changed || !editor?.getModel()) return
+  monacoApi?.editor.setModelLanguage(editor.getModel()!, toMonacoLanguage(next))
+  editor.setValue(switched.code)
 }
 
 /** 保存当前语言代码到本地草稿 */
 function saveCode() {
-  const qid = coding.value?.questionId
-  if (!editor || !qid || codingSubmitted.value) return
-  drafts.value[language.value] = editor.getValue()
-  persistCodeDrafts(draftScope(qid), drafts.value)
-  savedDrafts.value = { ...drafts.value }
+  if (!editor || coding.value?.questionId == null || codingSubmitted.value) return
+  saveCodeDraft(editor.getValue())
   ElMessage.success('代码已保存')
 }
 
@@ -272,11 +293,7 @@ async function resetCode() {
   const starter = starterFor(language.value)
   editor.setValue(starter)
   code.value = starter
-  drafts.value[language.value] = starter
-  if (qid) {
-    persistCodeDrafts(draftScope(qid), drafts.value)
-    savedDrafts.value = { ...drafts.value }
-  }
+  if (qid) markCodeReset(starter)
   ElMessage.success('已重置为初始代码')
 }
 
@@ -313,7 +330,7 @@ function goInterviewList() {
 }
 
 /* ---------------- SSE ---------------- */
-function handleStageEvent(data: any) {
+function handleStageEvent(data: StageEvent) {
   // 重连成功（服务端回放 stage），清除错误提示
   if (sseErrorShown.value) {
     sseErrorShown.value = false
@@ -339,7 +356,7 @@ function expandCoding() {
   nextTick(() => editor?.layout())
 }
 
-function handleMessageDone(data?: { messageId?: number }) {
+function handleMessageDone(data: MessageDoneEvent) {
   const serverId = Number(data?.messageId) || null
   const content = streamingText.value
   if (content) {
@@ -376,7 +393,7 @@ function handleFinal() {
   openReport()
 }
 
-function handleSseError(data: any) {
+function handleSseError(data: SseErrorEvent) {
   sseConnected.value = false
   sseConnecting.value = false
   const firstTerminal = !!data?.terminal && !sseTerminal.value
@@ -448,12 +465,12 @@ function connectStream(resync = false) {
   sse?.abort()
   sseConnected.value = false
   sseConnecting.value = true
-  sse = connectSse(`/api/interviews/${sessionId}/stream`, {
+  sse = connectSse<InterviewStreamEvents>(`/api/interviews/${sessionId}/stream`, {
     open: () => {
       if (seq === sseSeq) handleSseOpen(resync)
     },
     stage: handleStageEvent,
-    token: (d: any) => {
+    token: (d: TokenEvent) => {
       aiBusy.value = true
       streamingText.value += d?.content ?? ''
       scrollBottom()
@@ -583,16 +600,7 @@ async function send() {
   }
 }
 
-function stopSelfTest() {
-  if (selfTestTimer) {
-    clearTimeout(selfTestTimer)
-    selfTestTimer = null
-  }
-  selfTestSeq += 1
-  selfTesting.value = false
-}
-
-function selfTestTag(result?: string) {
+function selfTestTag(result?: string): TagType {
   if (result === 'AC') return 'success'
   if (result === 'CE') return 'info'
   if (result === 'WA' || result === 'TLE' || result === 'MLE') return 'warning'
@@ -608,7 +616,6 @@ async function runSelfTest() {
     return
   }
   stopSelfTest()
-  const seq = selfTestSeq
   selfTesting.value = true
   selfTestResult.value = null
   try {
@@ -617,44 +624,23 @@ async function runSelfTest() {
       language: language.value,
       code: code.value,
     })
-    if (seq !== selfTestSeq || coding.value?.questionId !== qid) return
+    if (coding.value?.questionId !== qid) return
     if (vo.status === 'FINISHED' || vo.status === 'FAILED') {
       selfTestResult.value = vo
       selfTesting.value = false
       return
     }
-    pollSelfTest(vo.submissionNo, 0, qid, seq)
+    pollSelfTest(vo.submissionNo, {
+      isCurrent: () => coding.value?.questionId === qid,
+      onTimeout: () => ElMessage.error('自测超时，请稍后重试'),
+    })
   } catch {
-    if (seq === selfTestSeq) selfTesting.value = false
+    if (coding.value?.questionId === qid) selfTesting.value = false
   }
-}
-
-function pollSelfTest(submissionNo: string, round: number, qid: number, seq: number) {
-  if (seq !== selfTestSeq || coding.value?.questionId !== qid) return
-  if (round > 60) {
-    selfTesting.value = false
-    ElMessage.error('自测超时，请稍后重试')
-    return
-  }
-  selfTestTimer = setTimeout(async () => {
-    if (seq !== selfTestSeq || coding.value?.questionId !== qid) return
-    try {
-      const vo = await judgeApi.get(submissionNo)
-      if (seq !== selfTestSeq || coding.value?.questionId !== qid) return
-      if (vo.status === 'FINISHED' || vo.status === 'FAILED') {
-        selfTestResult.value = vo
-        selfTesting.value = false
-        return
-      }
-      pollSelfTest(submissionNo, round + 1, qid, seq)
-    } catch {
-      if (seq === selfTestSeq) selfTesting.value = false
-    }
-  }, 1500)
 }
 
 async function submitCode(action: 'submit' | 'skip') {
-  if (codingSubmitted.value) return
+  if (codingSubmitted.value || submittingCode.value) return
   if (action === 'submit' && !code.value.trim()) {
     ElMessage.warning('请先编写代码')
     return
@@ -663,6 +649,7 @@ async function submitCode(action: 'submit' | 'skip') {
     ElMessage.error('缺少题目信息，无法提交')
     return
   }
+  submittingCode.value = true
   if (action === 'submit') {
     try {
       await ElMessageBox.confirm(
@@ -671,18 +658,34 @@ async function submitCode(action: 'submit' | 'skip') {
         { type: 'warning', confirmButtonText: '确认提交', cancelButtonText: '再改改' },
       )
     } catch {
+      submittingCode.value = false
       return
     }
   }
   const submittedQid = coding.value?.questionId
-  submittingCode.value = true
+  const requestId =
+    pendingCodeSubmit?.action === action &&
+    pendingCodeSubmit.questionId === submittedQid &&
+    pendingCodeSubmit.code === code.value &&
+    pendingCodeSubmit.language === language.value
+      ? pendingCodeSubmit.requestId
+      : globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  pendingCodeSubmit = {
+    requestId,
+    action,
+    questionId: submittedQid ?? undefined,
+    code: code.value,
+    language: language.value,
+  }
   try {
     await interviewApi.codeSubmit(sessionId, {
+      requestId,
       action,
       questionId: submittedQid ?? undefined,
       code: code.value,
       language: language.value,
     })
+    pendingCodeSubmit = null
     messages.value.push({
       messageId: Date.now(),
       role: 1,
@@ -710,7 +713,7 @@ async function submitCode(action: 'submit' | 'skip') {
       coding.value = null
     }
     // 已提交的代码无需保留本地草稿，避免重进同一题恢复旧代码
-    if (submittedQid) clearCodeDrafts(draftScope(submittedQid))
+    if (submittedQid) clearStoredCodeDrafts()
     aiBusy.value = true
     scrollBottom(true)
   } catch {
@@ -988,7 +991,7 @@ onBeforeUnmount(() => {
           v-for="(s, i) in STAGES"
           :key="s"
           class="stage-step"
-          :class="{ done: STAGES.indexOf(stage.name as any) > i, current: STAGES.indexOf(stage.name as any) === i }"
+          :class="{ done: stageIndex(stage.name) > i, current: stageIndex(stage.name) === i }"
         >
           <span class="step-dot" />
           <span class="step-name">{{ STAGE_LABEL[s] }}</span>
@@ -1161,7 +1164,7 @@ onBeforeUnmount(() => {
               v-for="l in coding.languages"
               :key="l"
               :value="l"
-              :label="LANG_LABEL[l] || l"
+              :label="codeLanguageLabel(l)"
             />
           </el-select>
           <div class="code-actions">
@@ -1189,7 +1192,7 @@ onBeforeUnmount(() => {
         <div v-if="selfTestResult" class="self-test" :class="{ ok: selfTestResult.result === 'AC' }">
           <div class="self-test-head">
             <span class="self-test-title">自测结果</span>
-            <el-tag size="small" effect="dark" :type="(selfTestTag(selfTestResult.result) as any)">
+            <el-tag size="small" effect="dark" :type="selfTestTag(selfTestResult.result)">
               {{ selfTestResult.result || selfTestResult.status }}
             </el-tag>
             <span v-if="selfTestResult.passedCases !== undefined" class="self-test-cases">

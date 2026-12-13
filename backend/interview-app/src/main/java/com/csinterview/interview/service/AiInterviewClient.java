@@ -1,10 +1,10 @@
 package com.csinterview.interview.service;
 
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.pojo.user.vo.KeyResolveVO;
 import com.csinterview.user.config.AiServiceProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -50,10 +50,10 @@ public class AiInterviewClient {
     private final ObjectMapper objectMapper;
 
     public AiInterviewClient(AiServiceProperties properties,
-                             @Value("${internal-token}") String internalToken,
+                             InternalTokenProperties internalToken,
                              ObjectMapper objectMapper) {
         this.properties = properties;
-        this.internalToken = internalToken;
+        this.internalToken = internalToken.getToken();
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 // uvicorn 不支持 h2c，JDK HttpClient 默认 HTTP/2 会 Invalid HTTP request
@@ -92,10 +92,11 @@ public class AiInterviewClient {
     }
 
     /** 查询图当前阶段摘要（断线恢复用，非 SSE） */
-    public Map<String, Object> state(String threadId) {
+    public Map<String, Object> state(String threadId, long userId) {
         return restClient.get()
                 .uri("/ai/interview/{threadId}/state", threadId)
                 .header(HEADER_INTERNAL_TOKEN, internalToken)
+                .header("X-User-Id", String.valueOf(userId))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {
                 });

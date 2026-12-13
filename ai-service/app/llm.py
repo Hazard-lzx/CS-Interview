@@ -12,7 +12,7 @@ from collections import OrderedDict
 from langchain_core.messages import AIMessage, BaseMessageChunk
 from langchain_openai import ChatOpenAI
 
-from app import settings
+from app.config import settings
 
 logger = logging.getLogger("ai-service.llm")
 
@@ -24,9 +24,14 @@ _model_cache: OrderedDict[tuple, ChatOpenAI] = OrderedDict()
 
 
 def _cache_key(key: dict) -> tuple:
-    """apiKey 摘要 + baseUrl + model；同四要素命中同一实例"""
+    """apiKey 摘要 + provider + baseUrl + model；同四要素命中同一实例"""
     digest = hashlib.sha256((key.get("apiKey") or "").encode()).hexdigest()[:16]
-    return (digest, key.get("baseUrl") or "", key.get("modelName") or "")
+    return (
+        digest,
+        key.get("provider") or "",
+        key.get("baseUrl") or "",
+        key.get("modelName") or "",
+    )
 
 
 def get_chat_model(key: dict, *, temperature: float = 0.7, max_tokens: int | None = None):
@@ -38,7 +43,7 @@ def get_chat_model(key: dict, *, temperature: float = 0.7, max_tokens: int | Non
             api_key=key.get("apiKey") or "",
             base_url=key.get("baseUrl") or None,
             model=key.get("modelName") or "",
-            timeout=settings.LLM_TIMEOUT_SECONDS,
+            timeout=settings.llm_timeout_seconds,
             max_retries=0,
             # 流式时最后一块 chunk 带 usage_metadata（OpenAI stream_options.include_usage）
             stream_usage=True,

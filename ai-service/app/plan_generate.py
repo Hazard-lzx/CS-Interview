@@ -10,11 +10,11 @@ import re
 
 from fastapi import APIRouter, Depends
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, Field
 
 from app.common import ok, require_internal_token
 from app.internal import KeyResolveError, report_usage, resolve_key
 from app.llm import get_chat_model, usage_of
+from app.schemas import PlanGenerateRequest
 
 logger = logging.getLogger("ai-service.plan_generate")
 
@@ -32,39 +32,16 @@ SYSTEM_PROMPT = """你是备考规划师。基于候选人画像数据生成周�
 6. 参考最近完成情况(recentPlans)避免重复安排已掌握内容"""
 
 
-class WeakPoint(BaseModel):
-    kpId: int
-    kpName: str = ""
-    mastery: float = 0.5
-
-
-class PlanProfile(BaseModel):
-    selfLevel: int = 2
-    quizDays: int | None = None
-    correctRate: float | None = None
-
-
-class PlanGenerateRequest(BaseModel):
-    """请求体 + userId（BYOK resolve 用）"""
-
-    userId: int
-    targetPosition: str = "backend"
-    deadline: str | None = None
-    weeks: int = 4
-    profile: PlanProfile = Field(default_factory=PlanProfile)
-    weakPoints: list[WeakPoint] = Field(default_factory=list)
-    recentPlans: list[str] = Field(default_factory=list)
-
-
 def build_user_prompt(req: PlanGenerateRequest) -> str:
     p = req.profile
     weak = "; ".join(
-        f"kpId={w.kpId}({w.kpName or '未命名'}, mastery={w.mastery:.2f})" for w in req.weakPoints
+        f"kpId={w.kp_id}({w.kp_name or '未命名'}, mastery={w.mastery:.2f})"
+        for w in req.weak_points
     ) or "（暂无画像数据，按通用后端路线编排）"
-    recent = "; ".join(req.recentPlans) or "（无）"
+    recent = "; ".join(req.recent_plans) or "（无）"
     return f"""# 候选人
-目标: {req.targetPosition} | deadline: {req.deadline or "未设定"} | 自评水平: {p.selfLevel}/5
-近况: 近{p.quizDays or 0}天有刷题记录, 正确率{f"{p.correctRate:.0%}" if p.correctRate is not None else "未知"}
+目标: {req.target_position} | deadline: {req.deadline or "未设定"} | 自评水平: {p.self_level}/5
+近况: 近{p.quiz_days or 0}天有刷题记录, 正确率{f"{p.correct_rate:.0%}" if p.correct_rate is not None else "未知"}
 
 # 薄弱知识点(按掌握度升序, kpId 为唯一合法标识)
 {weak}
@@ -135,7 +112,7 @@ def parse_plan(content: str, weeks: int, valid_kp_ids: set[int]) -> dict:
                 kp_id = int(kp)
             except (TypeError, ValueError):
                 continue
-            if kp_id > 0 and (not valid_kp_ids or kp_id in valid_kp_ids):
+            if kp_id > 0 and kp_id in valid_kp_ids:
                 if kp_id not in kp_ids:
                     kp_ids.append(kp_id)
         items.append({
@@ -153,11 +130,11 @@ def parse_plan(content: str, weeks: int, valid_kp_ids: set[int]) -> dict:
 @router.post("/ai/plan/generate", dependencies=[Depends(require_internal_token)])
 async def plan_generate(req: PlanGenerateRequest):
     """周计划生成（同步返回；plan 侧超时兜底 + 失败降级规则模板）"""
-    weeks = max(1, min(12, req.weeks))
+    weeks = req.weeks
     try:
-        key = await resolve_key(req.userId, usage="AI_PLAN")
+        key = await resolve_key(req.user_id, usage="AI_PLAN")
     except KeyResolveError as e:
-        logger.warning("plan generate resolve_key failed, userId=%s error=%s", req.userId, e)
+        logger.warning("plan generate resolve_key failed, userId=%s error=%s", req.user_id, e)
         return ok({"error": str(e), "title": None, "items": None})
 
     model = get_chat_model(key, temperature=0.2, max_tokens=PLAN_MAX_TOKENS)
@@ -173,9 +150,9 @@ async def plan_generate(req: PlanGenerateRequest):
     if key.get("keyId") is not None:
         token_in, token_out = usage_of(resp)
         if token_in or token_out:
-            await report_usage(req.userId, key["keyId"], token_in, token_out)
+            await report_usage(req.user_id, key["keyId"], token_in, token_out)
 
-    valid_kp_ids = {w.kpId for w in req.weakPoints}
+    valid_kp_ids = {w.kp_id for w in req.weak_points}
     raw_content = getattr(resp, "content", "") or ""
     # 调试：观察模型 kpIds 输出形态（内容不含敏感信息，截断防爆日志）
     logger.info("plan raw output head: %r", raw_content[:800])
@@ -183,5 +160,5 @@ async def plan_generate(req: PlanGenerateRequest):
         plan = parse_plan(raw_content, weeks, valid_kp_ids)
     except PlanGenerateError as e:
         return ok({"error": str(e), "title": None, "items": None})
-    logger.info("plan generated, userId=%s weeks=%s items=%s", req.userId, weeks, len(plan["items"]))
+    logger.info("plan generated, userId=%s weeks=%s items=%s", req.user_id, weeks, len(plan["items"]))
     return ok(plan)

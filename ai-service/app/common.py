@@ -5,16 +5,19 @@
 避免「api → main → api」的循环导入。
 """
 import json
+import secrets
 
 from fastapi import Header, HTTPException
-from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from app import settings
+from app.config import settings
 
 
 def require_internal_token(x_internal_token: str | None = Header(None)) -> None:
     """内网鉴权：ai-service 不对外暴露，仅接受携带共享密钥的调用"""
-    if x_internal_token != settings.INTERNAL_TOKEN:
+    if not x_internal_token or not secrets.compare_digest(
+        x_internal_token, settings.internal_token
+    ):
         raise HTTPException(status_code=403, detail="invalid internal token")
 
 
@@ -29,6 +32,13 @@ def sse_event(event: str, data) -> str:
 
 
 def to_lc_messages(items: list) -> list:
-    """role/content 消息对象转 LangChain 消息（未知 role 按 user 处理）"""
-    mapper = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessageChunk}
-    return [mapper.get(m.role.lower(), HumanMessage)(content=m.content) for m in items]
+    """role/content 消息对象转 LangChain 消息；未知 role 显式报错。"""
+    mapper = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
+    messages = []
+    for item in items:
+        role = item.role.lower()
+        message_type = mapper.get(role)
+        if message_type is None:
+            raise ValueError(f"unsupported chat role: {item.role}")
+        messages.append(message_type(content=item.content))
+    return messages

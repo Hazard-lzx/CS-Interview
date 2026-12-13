@@ -1,10 +1,12 @@
 package com.csinterview.judge.messaging;
 
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.exception.BizException;
 import com.csinterview.common.pojo.judge.entity.JudgeTask;
 import com.csinterview.common.pojo.judge.event.JudgeResultEvent;
 import com.csinterview.common.pojo.question.vo.InternalQuestionCasesVO;
 import com.csinterview.common.result.R;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.judge.config.KafkaTopicConfig;
 import com.csinterview.judge.core.JudgeEngine;
 import com.csinterview.judge.feign.QuestionInternalClient;
@@ -16,7 +18,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
@@ -43,9 +44,7 @@ public class JudgeTaskConsumer {
     private final QuestionInternalClient questionClient;
     private final JudgeResultProducer resultProducer;
     private final ObjectMapper objectMapper;
-
-    @Value("${internal-token}")
-    private String internalToken;
+    private final InternalTokenProperties internalTokenProperties;
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_JUDGE_TASK_SUBMIT)
     public void onTaskSubmit(String message, Acknowledgment ack) {
@@ -89,7 +88,8 @@ public class JudgeTaskConsumer {
         // 2. 拉取题目限制 + 全量用例
         InternalQuestionCasesVO question;
         try {
-            R<InternalQuestionCasesVO> r = questionClient.testCases(task.getQuestionId(), internalToken);
+            R<InternalQuestionCasesVO> r = questionClient.testCases(
+                    task.getQuestionId(), internalTokenProperties.getToken());
             if (r == null || !r.isOk() || r.getData() == null) {
                 throw new BizException(40400, "题目或用例不存在");
             }
@@ -145,7 +145,7 @@ public class JudgeTaskConsumer {
 
     private void finishAndPublish(JudgeTask task, Map<String, Object> failedCase) {
         task.setFinishedAt(LocalDateTime.now());
-        task.setFailedCase(toJson(failedCase));
+        task.setFailedCase(failedCase == null ? null : JsonUtils.toJson(failedCase));
         taskMapper.updateById(task);
         publish(task);
 
@@ -171,17 +171,6 @@ public class JudgeTaskConsumer {
         event.setRuntimeError(task.getRuntimeError());
         event.setFailedCase(fromJson(task.getFailedCase()));
         resultProducer.sendResult(event);
-    }
-
-    private String toJson(Map<String, Object> value) {
-        if (value == null) {
-            return null;
-        }
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception e) {
-            throw new IllegalStateException("serialize failedCase failed, taskId=" + value, e);
-        }
     }
 
     private Map<String, Object> fromJson(String value) {

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { dashboardApi, interviewApi, planApi } from '@/api'
-import type { DashboardVO, InterviewSessionVO, PlanItemVO, StudyPlanVO } from '@/types'
+import type { DashboardVO, InterviewSessionVO, PlanItemVO, StudyPlanVO, TagType } from '@/types'
 
 const router = useRouter()
 
@@ -14,7 +14,7 @@ const TYPE_LABEL: Record<string, string> = {
   hr: 'HR 行为面',
 }
 const STATUS_LABEL: Record<number, string> = { 0: '待开始', 1: '进行中', 2: '已结束', 3: '可恢复' }
-const STATUS_TAG: Record<number, string> = { 0: 'danger', 1: 'success', 2: 'primary', 3: 'warning' }
+const STATUS_TAG: Record<number, TagType> = { 0: 'danger', 1: 'success', 2: 'primary', 3: 'warning' }
 const TODO_TYPE_LABEL: Record<string, string> = {
   quiz: '八股复习',
   interview: '模拟面试',
@@ -207,7 +207,7 @@ onMounted(load)
             <div class="session-side">
               <span v-if="s.overallScore != null" class="session-score">{{ s.overallScore }} 分</span>
               <el-tag
-                :type="(STATUS_TAG[s.status] as any)"
+                :type="STATUS_TAG[s.status]"
                 size="small"
                 effect="light"
                 :class="{ 'status-ended': s.status === 2 }"

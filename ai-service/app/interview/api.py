@@ -28,73 +28,57 @@ curl 冒烟（dev）：
 """
 import asyncio
 import logging
+import weakref
+from contextlib import nullcontext
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from langgraph.types import Command
-from pydantic import BaseModel, Field
 
-from app import settings
+from app.config import settings
 from app.common import ok, require_internal_token, sse_event
 from app.interview import context
 from app.interview.graph import get_graph
 from app.internal import report_usage
 from app.llm import usage_of
+from app.schemas import CodeResultRequest, MessageRequest, StartRequest
+from app.schemas.common import ByokKey
 
 logger = logging.getLogger("ai-service.interview.api")
 
 router = APIRouter(prefix="/ai/interview", dependencies=[Depends(require_internal_token)])
 
 
-# ---------------- 请求模型 ----------------
-
-class StartConfig(BaseModel):
-    """创建面试的可选项（config）"""
-
-    coding_enabled: bool = Field(True, alias="codingEnabled")
-    followup_max: int = Field(2, alias="followupMax")
-
-    model_config = {"populate_by_name": True}
+class InterviewStartValidationError(ValueError):
+    """面试启动载荷与当前图能力不匹配。"""
 
 
-class StartRequest(BaseModel):
-    """启动面试。preselectedQuestions 保留原始 dict
-    （含 keyPoints/content 等可选富字段，供评分锚定与题目陈述）。"""
-
-    session_id: int = Field(alias="sessionId")
-    user_id: int = Field(alias="userId")
-    position_type: str = Field("backend", alias="positionType")
-    interview_type: str = Field("technical", alias="interviewType")
-    resume_context: dict | None = Field(None, alias="resumeContext")
-    difficulty: int = 2
-    question_count: int = Field(5, alias="questionCount")
-    config: StartConfig = Field(default_factory=StartConfig)
-    preselected_questions: list[dict] = Field(default_factory=list, alias="preselectedQuestions")
-
-    model_config = {"populate_by_name": True}
-
-
-class MessageRequest(BaseModel):
-    """用户发言"""
-
-    content: str
-    request_id: str = Field("", alias="requestId", max_length=64)
-
-    model_config = {"populate_by_name": True}
-
-
-class CodeResultRequest(BaseModel):
-    """判题结果回填：action ∈ submit（带 judgeResult）/ skip / end"""
-
-    action: str
-    judge_result: dict | None = Field(None, alias="judgeResult")
-
-    model_config = {"populate_by_name": True}
+_thread_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 # ---------------- 辅助 ----------------
 
-def _byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id) -> dict:
+def _thread_lock(thread_id: str) -> asyncio.Lock:
+    """同一 thread 的图驱动在进程内串行；锁对象无活跃引用时可回收。"""
+    lock = _thread_locks.get(thread_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _thread_locks[thread_id] = lock
+    return lock
+
+
+def _ensure_owner(snapshot, user_id: int) -> None:
+    owner = str(snapshot.values.get("user_id") or "")
+    if owner != str(user_id):
+        raise HTTPException(status_code=403, detail="无权访问该面试会话")
+
+def _byok(
+    x_ai_provider: str,
+    x_ai_key: str,
+    x_ai_model: str,
+    x_ai_base_url: str,
+    x_ai_key_id: int | None,
+) -> ByokKey:
     """BYOK 四要素 Header → key dict（get_chat_model 入参格式）"""
     return {
         "keyId": x_ai_key_id,
@@ -144,6 +128,30 @@ def _pending_interrupt(snapshot):
     return None
 
 
+def _snapshot_stream(snapshot, *, duplicate: bool = False) -> StreamingResponse:
+    """回放当前 checkpoint 摘要；duplicate=True 表示重复 requestId 的幂等响应。"""
+    async def replay():
+        data = _summary(snapshot.values)
+        data["waitingFor"] = _waiting_for(snapshot)
+        if duplicate:
+            data["duplicate"] = True
+        yield sse_event("stage", data)
+        if data["waitingFor"] == "code":
+            intr = _pending_interrupt(snapshot)
+            if intr:
+                yield sse_event("interrupt", intr)
+        yield sse_event("message_done", {"tokenIn": 0, "tokenOut": 0})
+
+    return StreamingResponse(replay(), media_type="text/event-stream")
+
+
+def _is_coding_question(question: dict) -> bool:
+    value = question.get("type")
+    return value == 3 or (
+        isinstance(value, str) and value.strip().lower() in {"3", "coding"}
+    )
+
+
 def _build_initial_state(req: StartRequest, thread_id: str) -> dict:
     """构造图初始状态：拆分算法题 + 项目面虚拟队列。
 
@@ -153,11 +161,10 @@ def _build_initial_state(req: StartRequest, thread_id: str) -> dict:
     coding_enabled = req.config.coding_enabled
     queue: list[dict] = []
     coding_q: dict | None = None
-    for q in req.preselected_questions:
-        if coding_enabled and (q.get("type") == 3 or q.get("type") == "coding") and coding_q is None:
-            coding_q = q
-        else:
-            queue.append(q)
+    questions = [
+        q.model_dump(by_alias=True, exclude_none=True)
+        for q in req.preselected_questions
+    ]
 
     if req.interview_type == "project":
         highlights = []
@@ -166,9 +173,35 @@ def _build_initial_state(req: StartRequest, thread_id: str) -> dict:
                 highlights.append({
                     "questionId": None, "title": h, "type": "project", "projectName": p.get("name"),
                 })
-        queue = highlights or queue
+        if not highlights:
+            raise InterviewStartValidationError(
+                "简历未解析出项目亮点，无法进行项目面"
+            )
+        queue = highlights
         coding_q = None  # 项目面不含手撕环节
         coding_enabled = False
+    else:
+        coding_indexes = [
+            index for index, question in enumerate(questions)
+            if _is_coding_question(question)
+        ]
+        if coding_indexes and not coding_enabled:
+            raise InterviewStartValidationError(
+                "载荷包含编程题，但 codingEnabled=false"
+            )
+        if len(coding_indexes) > 1:
+            raise InterviewStartValidationError(
+                "当前面试编排最多支持一道编程题"
+            )
+        if coding_indexes and coding_indexes[0] != len(questions) - 1:
+            raise InterviewStartValidationError(
+                "当前面试编排要求编程题位于 preselectedQuestions 末尾"
+            )
+        for question in questions:
+            if _is_coding_question(question):
+                coding_q = question
+            else:
+                queue.append(question)
 
     question_count = req.question_count or (len(queue) + (1 if coding_q else 0))
     return {
@@ -202,7 +235,8 @@ def _build_initial_state(req: StartRequest, thread_id: str) -> dict:
 
 
 async def _sse_from_graph(graph, config: dict, graph_input, *, byok: dict,
-                          user_id: int | None, key_id: int | None) -> StreamingResponse:
+                          user_id: int | None, key_id: int | None,
+                          lock: asyncio.Lock | None = None) -> StreamingResponse:
     """astream_events → SSE 桥接。
 
     - token 只透传 interviewer 标签（评分官静默，双 Agent 隔离）
@@ -210,7 +244,7 @@ async def _sse_from_graph(graph, config: dict, graph_input, *, byok: dict,
     - 图内 LLM 失败 → error 事件 {code:50100}，checkpoint 停在节点前可重试
     - 15s 无事件发 ping 心跳；结束后回传 token 用量（有 Key-Id 时）
     """
-    queue: asyncio.Queue = asyncio.Queue()
+    queue: asyncio.Queue = asyncio.Queue(maxsize=settings.sse_queue_maxsize)
     usage = {"in": 0, "out": 0}
 
     async def consume() -> None:
@@ -238,44 +272,49 @@ async def _sse_from_graph(graph, config: dict, graph_input, *, byok: dict,
             logger.warning("interview stream failed: %s %s", type(e).__name__, str(e)[:200])
             await queue.put(("error", {"code": 50100, "message": f"LLM 调用失败, 请检查Key ({type(e).__name__})"}))
         finally:
-            await queue.put(None)
+            current = asyncio.current_task()
+            if current is None or not current.cancelling():
+                await queue.put(None)
 
     async def gen():
         # BYOK 注入必须在消费任务创建前（contextvar 随任务继承传播进图节点）
         context.set_byok_key(byok)
-        task = asyncio.create_task(consume())
-        try:
-            while True:
-                try:
-                    item = await asyncio.wait_for(queue.get(), timeout=settings.SSE_PING_SECONDS)
-                except asyncio.TimeoutError:
-                    yield sse_event("ping", {})
-                    continue
-                if item is None:
-                    break
-                name, data = item
-                if name:
-                    yield sse_event(name, data)
-        finally:
-            if not task.done():
-                task.cancel()  # 客户端断开：中止本次图执行（checkpoint 保留，可重试）
-            if key_id is not None and (usage["in"] or usage["out"]):
-                await report_usage(user_id, key_id, usage["in"], usage["out"])
+        lock_context = lock if lock is not None else nullcontext()
+        async with lock_context:
+            task = asyncio.create_task(consume())
+            try:
+                while True:
+                    try:
+                        item = await asyncio.wait_for(queue.get(), timeout=settings.sse_ping_seconds)
+                    except asyncio.TimeoutError:
+                        yield sse_event("ping", {})
+                        continue
+                    if item is None:
+                        break
+                    name, data = item
+                    if name:
+                        yield sse_event(name, data)
+            finally:
+                if not task.done():
+                    task.cancel()  # 客户端断开：中止本次图执行（checkpoint 保留，可重试）
+        if key_id is not None and (usage["in"] or usage["out"]):
+            await report_usage(user_id, key_id, usage["in"], usage["out"])
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
-async def _snapshot_or_404(thread_id: str):
-    graph = get_graph()
+async def _snapshot_or_404(thread_id: str, user_id: int):
+    graph = await get_graph()
     snapshot = await graph.aget_state(_config(thread_id))
     if not snapshot.values:
         raise HTTPException(status_code=404, detail="面试会话不存在")
+    _ensure_owner(snapshot, user_id)
     return graph, snapshot
 
 
-def _require_graph():
+async def _require_graph():
     try:
-        return get_graph()
+        return await get_graph()
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
 
@@ -297,12 +336,13 @@ async def interview_start(
     全新会话：SSE 流式输出开场白 + 自我介绍邀请，至 wait_user 暂停。
     已存在会话：SSE 只回放当前阶段摘要（配合 /state 与 Java 侧消息历史续面）。
     """
-    graph = _require_graph()
+    graph = await _require_graph()
     thread_id = f"interview-{req.session_id}"
     config = _config(thread_id)
     snapshot = await graph.aget_state(config)
 
     if snapshot.values or snapshot.next:
+        _ensure_owner(snapshot, x_user_id)
         if not snapshot.values.get("finished") and _waiting_for(snapshot) == "none":
             # 上次执行中断在节点中间（客户端断连 / LLM 失败）：按重试语义处理
             # 从 checkpoint 续跑——重跑被中断的节点直至下一个等待点
@@ -312,37 +352,39 @@ async def interview_start(
                 graph, config, None,
                 byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
                 user_id=x_user_id, key_id=x_ai_key_id,
+                lock=_thread_lock(thread_id),
             )
         logger.info("interview start resumed, thread=%s stage=%s", thread_id, snapshot.values.get("stage"))
 
-        async def replay():
-            data = _summary(snapshot.values)
-            data["waitingFor"] = _waiting_for(snapshot)
-            yield sse_event("stage", data)
-            if data["waitingFor"] == "code":
-                intr = _pending_interrupt(snapshot)
-                if intr:
-                    yield sse_event("interrupt", intr)
-            yield sse_event("message_done", {"tokenIn": 0, "tokenOut": 0})
-
-        return StreamingResponse(replay(), media_type="text/event-stream")
+        return _snapshot_stream(snapshot)
 
     logger.info("interview start new, thread=%s type=%s questions=%s",
                 thread_id, req.interview_type, len(req.preselected_questions))
+    if req.user_id != x_user_id:
+        raise HTTPException(status_code=403, detail="请求用户与会话用户不一致")
+    try:
+        initial_state = _build_initial_state(req, thread_id)
+    except InterviewStartValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return await _sse_from_graph(
-        graph, config, _build_initial_state(req, thread_id),
+        graph, config, initial_state,
         byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
         user_id=x_user_id, key_id=x_ai_key_id,
+        lock=_thread_lock(thread_id),
     )
 
 
 @router.get("/{thread_id}/state")
-async def interview_state(thread_id: str):
+async def interview_state(
+    thread_id: str,
+    x_user_id: int = Header(...),
+):
     """查询图当前阶段摘要 + 等待状态 + interrupt 载荷（断线恢复用）"""
-    graph = _require_graph()
+    graph = await _require_graph()
     snapshot = await graph.aget_state(_config(thread_id))
     if not snapshot.values:
         raise HTTPException(status_code=404, detail="面试会话不存在")
+    _ensure_owner(snapshot, x_user_id)
     data = _summary(snapshot.values)
     data["waitingFor"] = _waiting_for(snapshot)
     intr = _pending_interrupt(snapshot)
@@ -363,7 +405,15 @@ async def interview_message(
     x_ai_key_id: int | None = Header(None),
 ):
     """用户发言（每轮对话 = 一次 human-in-the-loop 恢复）"""
-    graph, snapshot = await _snapshot_or_404(thread_id)
+    graph, snapshot = await _snapshot_or_404(thread_id, x_user_id)
+    request_id = req.request_id.strip()
+    processed = {
+        str(item) for item in (snapshot.values.get("processed_message_ids") or [])
+        if str(item)
+    }
+    if request_id and request_id in processed:
+        logger.info("duplicate message ignored, thread=%s requestId=%s", thread_id, request_id)
+        return _snapshot_stream(snapshot, duplicate=True)
     waiting = _waiting_for(snapshot)
     if waiting not in ("message", "closing_question"):
         if snapshot.values.get("finished"):
@@ -374,6 +424,7 @@ async def interview_message(
         Command(resume={"action": "message", "content": req.content, "requestId": req.request_id}),
         byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
         user_id=x_user_id, key_id=x_ai_key_id,
+        lock=_thread_lock(thread_id),
     )
 
 
@@ -392,9 +443,7 @@ async def interview_code_result(
 
     judgeResult 建议含 result/passedCases/totalCases/timeMs/memoryKb/code/language。
     """
-    if req.action not in ("submit", "skip", "end"):
-        raise HTTPException(status_code=422, detail="action 必须为 submit/skip/end")
-    graph, snapshot = await _snapshot_or_404(thread_id)
+    graph, snapshot = await _snapshot_or_404(thread_id, x_user_id)
     waiting = _waiting_for(snapshot)
     if waiting != "code":
         if snapshot.values.get("finished"):
@@ -402,11 +451,12 @@ async def interview_code_result(
         raise HTTPException(status_code=409, detail=f"当前不在算法环节等待判题（等待: {waiting}）")
     resume = {"action": req.action}
     if req.judge_result is not None:
-        resume["judgeResult"] = req.judge_result
+        resume["judgeResult"] = req.judge_result.model_dump(by_alias=True, exclude_none=True)
     return await _sse_from_graph(
         graph, _config(thread_id), Command(resume=resume),
         byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
         user_id=x_user_id, key_id=x_ai_key_id,
+        lock=_thread_lock(thread_id),
     )
 
 
@@ -421,7 +471,7 @@ async def interview_end(
     x_ai_key_id: int | None = Header(None),
 ):
     """主动结束：跳过剩余题目直接收尾（跳过反问邀请，直接输出结束语）"""
-    graph, snapshot = await _snapshot_or_404(thread_id)
+    graph, snapshot = await _snapshot_or_404(thread_id, x_user_id)
     if snapshot.values.get("finished"):
         return ok({**_summary(snapshot.values), "waitingFor": "none"})
     waiting = _waiting_for(snapshot)
@@ -431,4 +481,5 @@ async def interview_end(
         graph, _config(thread_id), Command(resume={"action": "end"}),
         byok=_byok(x_ai_provider, x_ai_key, x_ai_model, x_ai_base_url, x_ai_key_id),
         user_id=x_user_id, key_id=x_ai_key_id,
+        lock=_thread_lock(thread_id),
     )

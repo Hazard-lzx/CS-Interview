@@ -265,6 +265,7 @@ services:
       TZ: Asia/Shanghai
       KAFKA_ADDR: kafka:9092
       REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token-change-me}
       USER_SERVICE_URL: http://interview-app:8081
       INTERVIEW_SERVICE_URL: http://interview-app:8081
     depends_on:

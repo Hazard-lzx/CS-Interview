@@ -6,6 +6,7 @@ import com.csinterview.common.pojo.interview.dto.InternalReportDTO;
 import com.csinterview.common.pojo.interview.entity.InterviewReport;
 import com.csinterview.common.pojo.interview.vo.InterviewReportVO;
 import com.csinterview.common.result.ErrorCode;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.interview.mapper.InterviewReportMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,8 +20,9 @@ import java.util.Map;
 /**
  * 面试报告：ai-service 回调落库（UPSERT by session_id）+ 用户侧查询。
  *
- * <p>final 事件时已建 status=0 占位行，ai-service 生成完成后回调本服务置 1/2；
- * Kafka/ai-service 不可达时占位行保持 0（生成中），不阻塞面试主流程。</p>
+ * <p>final 事件时已建 status=0 占位行，ai-service 生成完成后回调本服务置 1/2。
+ * 生成请求投递状态同表持久化，Kafka 不可达时由 ReportMessageProducer 定时补发；
+ * 不阻塞面试主流程，也不会永久停留在无人重试的“生成中”。</p>
  */
 @Slf4j
 @Service
@@ -35,7 +37,7 @@ public class InterviewReportService {
     public void saveFromAi(InternalReportDTO dto) {
         if (dto.getSessionId() == null) {
             log.error("report callback missing sessionId, skip: {}", dto);
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "sessionId 不能为空");
+            throw new BizException(ErrorCode.BAD_REQUEST, "sessionId 不能为空");
         }
         InterviewReport report = reportMapper.selectOne(new LambdaQueryWrapper<InterviewReport>()
                 .eq(InterviewReport::getSessionId, dto.getSessionId()));
@@ -49,15 +51,24 @@ public class InterviewReportService {
         report.setStatus(dto.getStatus());
         if (Integer.valueOf(1).equals(dto.getStatus())) {
             report.setOverallScore(clampScore(dto.getOverallScore()));
-            report.setDimensionScores(toJson(dto.getDimensionScores()));
+            report.setDimensionScores(dto.getDimensionScores() == null
+                    ? "{}" : JsonUtils.toJson(dto.getDimensionScores()));
             report.setSummary(nullToEmpty(dto.getSummary()));
-            report.setStrengths(toJson(dto.getStrengths()));
-            report.setWeaknesses(toJson(dto.getWeaknesses()));
-            report.setSuggestions(toJson(dto.getSuggestions()));
-            report.setQuestionReviews(toJson(dto.getQuestionReviews()));
+            report.setStrengths(JsonUtils.toJsonOrDefault(dto.getStrengths(), "[]"));
+            report.setWeaknesses(JsonUtils.toJsonOrDefault(dto.getWeaknesses(), "[]"));
+            report.setSuggestions(JsonUtils.toJsonOrDefault(dto.getSuggestions(), "[]"));
+            report.setQuestionReviews(JsonUtils.toJsonOrDefault(dto.getQuestionReviews(), "[]"));
+            report.setScoreBreakdown(dto.getScoreBreakdown() == null
+                    ? "{}" : JsonUtils.toJson(dto.getScoreBreakdown()));
         } else {
             // 失败：保留占位默认值，summary 记失败原因（前端轮询提示）
             report.setOverallScore(0);
+            report.setDimensionScores("{}");
+            report.setStrengths("[]");
+            report.setWeaknesses("[]");
+            report.setSuggestions("[]");
+            report.setQuestionReviews("[]");
+            report.setScoreBreakdown("{}");
             report.setSummary("报告生成失败：" + nullToEmpty(dto.getError()) + "，可稍后重新结束面试触发重试");
         }
 
@@ -105,6 +116,9 @@ public class InterviewReportService {
             vo.setQuestionReviews(parse(report.getQuestionReviews(),
                     new TypeReference<List<Map<String, Object>>>() {
                     }));
+            vo.setScoreBreakdown(parse(report.getScoreBreakdown(),
+                    new TypeReference<Map<String, Object>>() {
+                    }));
         }
         return vo;
     }
@@ -118,18 +132,6 @@ public class InterviewReportService {
 
     private String nullToEmpty(String s) {
         return s == null ? "" : s;
-    }
-
-    private String toJson(Object value) {
-        if (value == null) {
-            return "[]";
-        }
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception e) {
-            log.error("report field serialize failed: {}", e.getMessage());
-            return "[]";
-        }
     }
 
     private <T> T parse(String json, TypeReference<T> type) {

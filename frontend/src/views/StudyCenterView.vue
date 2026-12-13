@@ -5,11 +5,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { dashboardApi, planApi, profileApi } from '@/api'
 import { POSITION_LABEL, POSITION_OPTIONS } from '@/constants/position'
 import { ensureAiReady } from '@/utils/aiReady'
-import type { DashboardVO, PlanItemVO, StudyPlanVO, UserProfileVO } from '@/types'
+import type { DashboardVO, PlanItemVO, StudyPlanVO, TagType, UserProfileVO } from '@/types'
 
 const router = useRouter()
 
-const RESOURCE_TAG: Record<string, { label: string; type: any }> = {
+const RESOURCE_TAG: Record<string, { label: string; type: TagType }> = {
   quiz: { label: '八股复习', type: 'primary' },
   interview: { label: '模拟面试', type: 'warning' },
   review: { label: '错题回顾', type: 'danger' },
@@ -30,7 +30,7 @@ const planDetail = ref<StudyPlanVO | null>(null)
 
 // 画像编辑
 const profileDialog = ref(false)
-const profileForm = reactive({ targetPosition: 'backend', examDeadline: '' as string | any, selfLevel: 2 })
+const profileForm = reactive({ targetPosition: 'backend', examDeadline: '', selfLevel: 2 })
 /** 正在提交打卡的计划项 ID，防止重复请求 */
 const checkingItems = ref<Set<number>>(new Set())
 

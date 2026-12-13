@@ -1,6 +1,7 @@
 package com.csinterview.plan.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.pojo.plan.entity.PlanItem;
 import com.csinterview.common.pojo.plan.entity.StudyPlan;
 import com.csinterview.common.pojo.plan.entity.UserProfile;
@@ -8,14 +9,15 @@ import com.csinterview.common.pojo.plan.vo.AiPlanVO;
 import com.csinterview.common.pojo.plan.vo.DashboardVO;
 import com.csinterview.common.pojo.question.entity.MasterySnapshot;
 import com.csinterview.common.result.R;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.plan.mapper.PlanItemMapper;
 import com.csinterview.plan.mapper.StudyPlanMapper;
 import com.csinterview.plan.mapper.UserProfileMapper;
+import com.csinterview.user.config.AiServiceProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -53,15 +55,8 @@ public class PlanGenerateService {
     private final MasteryService masteryService;
     private final DashboardService dashboardService;
     private final ObjectMapper objectMapper;
-
-    @Value("${internal-token}")
-    private String internalToken;
-
-    @Value("${ai-service.base-url:http://127.0.0.1:8000}")
-    private String aiBaseUrl;
-
-    @Value("${ai-service.plan-read-timeout:90s}")
-    private Duration readTimeout;
+    private final AiServiceProperties aiServiceProperties;
+    private final InternalTokenProperties internalTokenProperties;
 
     /** 计划生成单线程池：LLM 生成慢，串行化避免并发打爆上游 */
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
@@ -110,11 +105,11 @@ public class PlanGenerateService {
             org.springframework.http.client.SimpleClientHttpRequestFactory factory =
                     new org.springframework.http.client.SimpleClientHttpRequestFactory();
             factory.setConnectTimeout((int) Duration.ofSeconds(5).toMillis());
-            factory.setReadTimeout((int) readTimeout.toMillis());
+            factory.setReadTimeout((int) aiServiceProperties.getPlanReadTimeout().toMillis());
             RestClient client = RestClient.builder()
-                    .baseUrl(aiBaseUrl)
+                    .baseUrl(aiServiceProperties.getBaseUrl())
                     .requestFactory(factory)
-                    .defaultHeader("X-Internal-Token", internalToken)
+                    .defaultHeader("X-Internal-Token", internalTokenProperties.getToken())
                     .build();
             R<AiPlanVO> resp = client.post()
                     .uri("/ai/plan/generate")
@@ -219,7 +214,9 @@ public class PlanGenerateService {
             item.setWeekNo(weekNo);
             item.setDayNo(dayNo);
             item.setContent(truncate(raw.getContent(), 512));
-            item.setKpIds(toJson(raw.getKpIds()));
+            List<Long> kpIds = raw.getKpIds() == null ? List.of()
+                    : raw.getKpIds().stream().filter(i -> i != null && i > 0).toList();
+            item.setKpIds(JsonUtils.toJson(kpIds));
             item.setResourceType(type);
             item.setResourceId(null);
             item.setStatus(0);
@@ -230,18 +227,6 @@ public class PlanGenerateService {
 
     private String truncate(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max);
-    }
-
-    private String toJson(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return "[]";
-        }
-        try {
-            return objectMapper.writeValueAsString(ids.stream()
-                    .filter(i -> i != null && i > 0).toList());
-        } catch (Exception e) {
-            return "[]";
-        }
     }
 
     // ---------------- 降级：规则模板计划 ----------------

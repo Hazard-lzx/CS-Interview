@@ -15,6 +15,7 @@ import com.csinterview.common.pojo.interview.vo.InterviewStatsVO;
 import com.csinterview.common.pojo.question.vo.RandomQuestionVO;
 import com.csinterview.common.pojo.user.vo.ActiveResumeVO;
 import com.csinterview.common.result.ErrorCode;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.question.service.QuestionRandomService;
 import com.csinterview.user.service.ApiKeyService;
 import com.csinterview.user.service.ResumeService;
@@ -158,7 +159,7 @@ public class InterviewSessionService {
         session.setDifficulty(dto.getDifficulty());
         session.setQuestionCount(questionCount);
         session.setResumeId(resumeId);
-        session.setConfig(toJson(config));
+        session.setConfig(JsonUtils.toJson(config));
         session.setStatus(STATUS_CREATED);
         // thread_id NOT NULL：先占位，拿到自增 id 后更新为 interview-{id}
         session.setThreadId("pending");
@@ -447,11 +448,4 @@ public class InterviewSessionService {
         }
     }
 
-    private String toJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "会话配置序列化失败");
-        }
-    }
 }

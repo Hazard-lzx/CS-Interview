@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 /**
  * 面试报告。JSON 字段（dimension_scores/strengths/weaknesses/suggestions/
- * question_reviews）均以字符串存取，序列化由调用方处理。
+ * question_reviews/score_breakdown）均以字符串存取，序列化由调用方处理。
  */
 @Data
 @TableName("interview_report")
@@ -25,7 +25,7 @@ public class InterviewReport {
     /** 总分 0-100 */
     private Integer overallScore;
 
-    /** JSON：{"basics":..,"depth":..,"expression":..,"coding":..} */
+    /** JSON：实际测到的维度（如未考编程可无 coding） */
     private String dimensionScores;
 
     /** 总评 */
@@ -43,8 +43,20 @@ public class InterviewReport {
     /** JSON 数组：逐题复盘（可空） */
     private String questionReviews;
 
+    /** JSON：总分计算公式、逐题权重/贡献与质量标记 */
+    private String scoreBreakdown;
+
     /** 0生成中 1完成 2失败 */
     private Integer status;
+
+    /** 报告生成请求最近一次尝试次数 */
+    private Integer generationDispatchAttempts;
+
+    /** 下一次允许重投时间；Kafka 不可用时指数退避 */
+    private LocalDateTime generationNextAttemptAt;
+
+    /** Kafka 已确认收下生成请求的时间；NULL 表示待投递 */
+    private LocalDateTime generationDispatchedAt;
 
     private LocalDateTime createdAt;
 }

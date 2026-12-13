@@ -220,6 +220,85 @@ async def test_full_interview_flow():
         context.set_llm_factory(None)
 
 
+# ---------------- 消息幂等 ----------------
+
+@pytest.mark.asyncio
+async def test_same_request_id_is_idempotent(monkeypatch):
+    """API 重复投递只回放状态；绕过 API 直写图时也走 no-op，不重复评分。"""
+    from app.interview import api
+    from app.schemas import MessageRequest
+
+    factory, interviewer, critique = make_factory(
+        ["开场。", "请自我介绍。", "第一题。"],
+        [{"strengths_summary": "表达清楚", "dig_point": None}],
+    )
+    context.set_llm_factory(factory)
+    try:
+        thread_id = "interview-idempotent"
+        graph = build_graph(InMemorySaver())
+        config = {"configurable": {"thread_id": thread_id}}
+        await run_until_pause(graph, initial_state(thread_id=thread_id), config)
+
+        async def fake_get_graph():
+            return graph
+
+        monkeypatch.setattr(api, "get_graph", fake_get_graph)
+
+        request = MessageRequest.model_validate({
+            "content": "我叫张三，熟悉 Redis。",
+            "requestId": "request-1",
+        })
+        headers = {
+            "x_user_id": 1,
+            "x_ai_provider": "",
+            "x_ai_key": "",
+            "x_ai_model": "",
+            "x_ai_base_url": "",
+            "x_ai_key_id": None,
+        }
+
+        first = await api.interview_message(thread_id, request, **headers)
+        await _consume_stream(first)
+        before = await graph.aget_state(config)
+        prompt_count = len(interviewer.prompts)
+        critique_count = critique.calls
+        human_count = len([
+            m for m in before.values["messages"] if getattr(m, "type", "") == "human"
+        ])
+
+        duplicate = await api.interview_message(thread_id, request, **headers)
+        duplicate_frames = await _consume_stream(duplicate)
+        after_api = await graph.aget_state(config)
+
+        stage = [data for name, data in duplicate_frames if name == "stage"]
+        assert stage and stage[0]["duplicate"] is True
+        assert after_api.values["processed_message_ids"] == ["request-1"]
+        assert len(interviewer.prompts) == prompt_count
+        assert critique.calls == critique_count
+        assert len([
+            m for m in after_api.values["messages"] if getattr(m, "type", "") == "human"
+        ]) == human_count
+
+        # 即使绕过 API 直接恢复同一个 checkpoint，图内第二道判重也不能重复写消息。
+        duplicate_events = await run_until_pause(
+            graph,
+            Command(resume={
+                "action": "message",
+                "content": "重复内容不应被追加",
+                "requestId": "request-1",
+            }),
+            config,
+        )
+        assert any(name == "message_done" for name, _ in duplicate_events)
+        after_graph = await graph.aget_state(config)
+        assert len([
+            m for m in after_graph.values["messages"] if getattr(m, "type", "") == "human"
+        ]) == human_count
+        assert set(after_graph.next) == {"wait_user"}
+    finally:
+        context.set_llm_factory(None)
+
+
 # ---------------- 跳过算法题路径 ----------------
 
 @pytest.mark.asyncio
@@ -396,6 +475,10 @@ def _parse_frames(chunks: list[bytes]) -> list[tuple[str, dict]]:
             if event:
                 frames.append((event, data))
     return frames
+
+
+async def _consume_stream(response) -> list[tuple[str, dict]]:
+    return _parse_frames([chunk async for chunk in response.body_iterator])
 
 
 @pytest.mark.asyncio

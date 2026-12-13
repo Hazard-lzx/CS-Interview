@@ -46,7 +46,10 @@ START_BODY = {
          "keyPoints": "B+树;聚簇索引/二级索引;回表"},
         {"questionId": 101, "title": "两数之和", "type": 3, "kpId": 5,
          "content": "给定数组 nums 和目标值 target, 返回两数下标",
-         "sampleCases": "nums=[2,7,11,15], target=9 -> [0,1]"},
+         "sampleCases": [{
+             "input": "nums=[2,7,11,15], target=9",
+             "expectedOutput": "[0,1]",
+         }]},
     ],
 }
 

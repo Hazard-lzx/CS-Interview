@@ -1,5 +1,6 @@
 package com.csinterview.judge.messaging;
 
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.pojo.judge.entity.JudgeTask;
 import com.csinterview.judge.core.JudgeEngine;
 import com.csinterview.judge.feign.QuestionInternalClient;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.support.Acknowledgment;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,9 +51,10 @@ class JudgeTaskConsumerTest {
                 .when(resultProducer).sendResult(any());
 
         ObjectMapper objectMapper = new ObjectMapper();
+        InternalTokenProperties internalToken = new InternalTokenProperties();
+        internalToken.setToken("test");
         JudgeTaskConsumer consumer = new JudgeTaskConsumer(
-                taskMapper, judgeEngine, questionClient, resultProducer, objectMapper);
-        ReflectionTestUtils.setField(consumer, "internalToken", "test");
+                taskMapper, judgeEngine, questionClient, resultProducer, objectMapper, internalToken);
 
         assertThrows(IllegalStateException.class,
                 () -> consumer.onTaskSubmit("{\"taskId\":10}", acknowledgment));

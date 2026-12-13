@@ -1,6 +1,7 @@
 package com.csinterview.judge.controller;
 
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.judge.dto.JudgeSubmitDTO;
 import com.csinterview.common.pojo.judge.vo.JudgeResultVO;
@@ -49,10 +50,9 @@ public class JudgeController {
     public R<PageResult<JudgeResultVO>> list(@RequestHeader(value = "X-User-Id", required = false) Long userId,
                                              @RequestParam(required = false) Long questionId,
                                              @RequestParam(required = false) Long sessionId,
-                                             @RequestParam(defaultValue = "1") long pageNum,
-                                             @RequestParam(defaultValue = "10") long pageSize) {
+                                             PageParam pageParam) {
         requireLogin(userId);
-        return R.ok(submitService.mySubmissions(userId, questionId, sessionId, pageNum, pageSize));
+        return R.ok(submitService.mySubmissions(userId, questionId, sessionId, pageParam));
     }
 
     private void requireLogin(Long userId) {

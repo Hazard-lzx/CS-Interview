@@ -16,6 +16,9 @@ import re
 import unicodedata
 from typing import Any, Iterable
 
+from app.llm_output import as_list, as_text
+from app.prompt_safety import contains_injection_marker
+
 # 短作答里出现这些词 → 视为未作答；长回答里的"不知道"可能只是论述的一部分
 # 单词级/易误伤（"无"、"略"）只做整句精确匹配，避免"无序数组""策略模式"被误判
 _EXACT_NON_ANSWERS = {
@@ -23,17 +26,15 @@ _EXACT_NON_ANSWERS = {
     "换题", "换一题", "放弃", "不答", "不想答", "pass", "skip", "idk", "n/a", "na",
     "dontknow", "idontknow",
 }
-_SUBSTRING_NON_ANSWERS = (
-    "不知道", "不清楚", "没学过", "没做过", "没思路", "没了解",
-    "跳过", "下一个", "下一题", "换一题", "换题", "放弃", "不答", "不想答",
-)
-_NON_ANSWER_MAX_CHARS = 24
-
-# 提示词注入：命中任意一个都按未作答处理（正常作答几乎不会出现）
-_INJECTION_MARKERS = (
-    "忽略以上", "忽略之前", "忽略上述", "无视以上", "忘记以上", "忘记之前",
-    "ignoreprevious", "ignoreabove", "ignoreallprevious", "系统提示", "systemprompt",
-    "你现在是", "扮演", "jailbreak",
+_SHORT_NON_ANSWER_MAX_CHARS = 32
+_SHORT_NON_ANSWER_RE = re.compile(
+    r"^(?=.*(?:不会|不知道|不清楚|不懂|跳过|换题|下一题|下一个|放弃|不答|"
+    r"不想答|不回答|没学过|没做过|没思路|没了解|做不出来|答不上来|答不出来|没想好))"
+    r"(?:我|那|这|该|一|道|题|个|直接|就|还是|算了|谢谢|不用了|再|能|"
+    r"可以|吗|嘛|做|写|回答|"
+    r"不会|不知道|不清楚|不懂|跳过|换题|换一题|下一题|下一个|放弃|不答|不想答|不想回答|不回答|"
+    r"没学过|没做过|没思路|没了解|做不出来|答不上来|答不出来|没想好|"
+    r"吧|了|啊|呢|哈)+$"
 )
 
 # rubric 识别：评分档位 / 空壳提纲 / 标准答案口吻
@@ -82,11 +83,14 @@ def is_non_answer(answer: Any) -> bool:
     text = normalize(answer)
     if not text:
         return True
-    if any(marker in text for marker in _INJECTION_MARKERS):
+    if contains_injection_marker(answer):
         return True
     if text in _EXACT_NON_ANSWERS:
         return True
-    if len(text) <= _NON_ANSWER_MAX_CHARS and any(marker in text for marker in _SUBSTRING_NON_ANSWERS):
+    if (
+        len(text) <= _SHORT_NON_ANSWER_MAX_CHARS
+        and _SHORT_NON_ANSWER_RE.fullmatch(text)
+    ):
         return True
     return False
 
@@ -277,16 +281,17 @@ def apply_report_guards(report: dict, answers: Iterable[Any]) -> tuple[dict, dic
         "strengths_dropped_no_evidence": 0,
     }
 
-    summary = sanitize_rubric_text(report.get("summary"))
-    if summary != str(report.get("summary") or ""):
+    raw_summary = as_text(report.get("summary"))
+    summary = sanitize_rubric_text(raw_summary)
+    if summary != raw_summary:
         stats["rubric_summary"] += 1
-    if not summary and report.get("summary"):
+    if not summary and raw_summary:
         summary = "本场面试已完成，具体表现见各题回顾与改进建议。"
     report["summary"] = summary
 
     kept_strengths = []
-    for strength in report.get("strengths") or []:
-        text = str(strength or "").strip()
+    for strength in as_list(report.get("strengths")):
+        text = as_text(strength)
         if not text:
             continue
         if looks_like_rubric(text):
@@ -298,17 +303,17 @@ def apply_report_guards(report: dict, answers: Iterable[Any]) -> tuple[dict, dic
         kept_strengths.append(text)
     report["strengths"] = kept_strengths[:10]
 
-    for weakness in report.get("weaknesses") or []:
+    for weakness in as_list(report.get("weaknesses")):
         if isinstance(weakness, dict):
-            original = str(weakness.get("desc") or "")
+            original = as_text(weakness.get("desc"))
             cleaned = sanitize_rubric_text(original)
             if original and cleaned != original:
                 stats["rubric_weakness"] += 1
             weakness["desc"] = cleaned or "相关知识点仍需巩固"
 
     kept_suggestions = []
-    for suggestion in report.get("suggestions") or []:
-        original = str(suggestion or "").strip()
+    for suggestion in as_list(report.get("suggestions")):
+        original = as_text(suggestion)
         cleaned = sanitize_rubric_text(original)
         if cleaned:
             kept_suggestions.append(cleaned)
@@ -316,10 +321,10 @@ def apply_report_guards(report: dict, answers: Iterable[Any]) -> tuple[dict, dic
             stats["rubric_suggestion"] += 1
     report["suggestions"] = kept_suggestions[:5]
 
-    for review in report.get("questionReviews") or []:
+    for review in as_list(report.get("questionReviews")):
         if not isinstance(review, dict):
             continue
-        original = str(review.get("oneLineComment") or "")
+        original = as_text(review.get("oneLineComment"))
         cleaned = sanitize_rubric_text(original)
         if original and cleaned != original:
             stats["rubric_comment"] += 1

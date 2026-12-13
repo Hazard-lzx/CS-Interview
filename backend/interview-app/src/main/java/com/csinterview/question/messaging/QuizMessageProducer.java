@@ -4,12 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.csinterview.common.exception.BizException;
 import com.csinterview.common.pojo.question.entity.QuestionKp;
 import com.csinterview.common.result.ErrorCode;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.question.config.KafkaTopicConfig;
 import com.csinterview.common.pojo.plan.event.BehaviorEventMessage;
 import com.csinterview.question.event.QuizEvaluateRequest;
 import com.csinterview.question.mapper.QuestionKpMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -31,12 +30,11 @@ public class QuizMessageProducer {
     private static final long SEND_TIMEOUT_SECONDS = 10;
 
     private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
     private final QuestionKpMapper questionKpMapper;
 
     /** 发送简答评分请求（同步等待确认，失败由调用方回滚记录） */
     public void sendEvaluateRequest(QuizEvaluateRequest request) {
-        String payload = toJson(request, "quizEvaluateRequest");
+        String payload = JsonUtils.toJson(request);
         String key = String.valueOf(request.getUserId());
         try {
             kafkaTemplate.send(KafkaTopicConfig.TOPIC_QUIZ_EVALUATE, key, payload)
@@ -77,7 +75,7 @@ public class QuizMessageProducer {
     }
 
     private void doSend(Long userId, BehaviorEventMessage message) {
-        String payload = toJson(message, "behaviorEvent");
+        String payload = JsonUtils.toJson(message);
         try {
             kafkaTemplate.send(KafkaTopicConfig.TOPIC_BEHAVIOR_EVENT, String.valueOf(userId), payload);
         } catch (Exception e) {
@@ -86,11 +84,4 @@ public class QuizMessageProducer {
         }
     }
 
-    private String toJson(Object obj, String what) {
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("serialize " + what + " failed", e);
-        }
-    }
 }

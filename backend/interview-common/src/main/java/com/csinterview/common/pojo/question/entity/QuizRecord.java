@@ -33,5 +33,7 @@ public class QuizRecord {
 
     private Integer durationMs;
 
+    private String clientRequestId;
+
     private LocalDateTime createdAt;
 }

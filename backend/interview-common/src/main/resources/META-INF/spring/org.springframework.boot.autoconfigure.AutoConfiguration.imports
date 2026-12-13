@@ -1,2 +1,3 @@
 com.csinterview.common.config.CommonCoreAutoConfiguration
+com.csinterview.common.config.InternalTokenAutoConfiguration
 com.csinterview.common.exception.CommonWebAutoConfiguration

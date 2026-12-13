@@ -19,7 +19,7 @@ public class InterviewReportVO {
 
     private Integer overallScore;
 
-    /** {"basics":..,"depth":..,"coding":..,"expression":..} */
+    /** 实际测到的维度；未测维度可缺失，例如无编程题时没有 coding */
     private Map<String, Integer> dimensionScores;
 
     private String summary;
@@ -31,6 +31,9 @@ public class InterviewReportVO {
     private List<String> suggestions;
 
     private List<Map<String, Object>> questionReviews;
+
+    /** 总分计算依据；旧报告可能为空 */
+    private Map<String, Object> scoreBreakdown;
 
     private LocalDateTime createdAt;
 }

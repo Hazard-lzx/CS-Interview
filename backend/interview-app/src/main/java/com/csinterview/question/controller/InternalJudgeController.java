@@ -10,12 +10,12 @@ import com.csinterview.common.pojo.question.vo.CodeMetaVO;
 import com.csinterview.common.pojo.question.vo.InternalQuestionCasesVO;
 import com.csinterview.common.result.ErrorCode;
 import com.csinterview.common.result.R;
+import com.csinterview.common.support.InternalAuth;
 import com.csinterview.question.mapper.QuestionCodeMetaMapper;
 import com.csinterview.question.mapper.QuestionMapper;
 import com.csinterview.question.mapper.QuestionTestCaseMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -40,17 +40,13 @@ public class InternalJudgeController {
     private final QuestionMapper questionMapper;
     private final QuestionTestCaseMapper testCaseMapper;
     private final QuestionCodeMetaMapper codeMetaMapper;
-
-    @Value("${internal-token}")
-    private String internalToken;
+    private final InternalAuth internalAuth;
 
     /** 判题用题数据：限制 + 用例（sort_order 升序）；非算法题/无题返回 40400 */
     @GetMapping("/questions/{id}/test-cases")
     public R<InternalQuestionCasesVO> testCases(@PathVariable("id") Long id,
                                                 @RequestHeader(CommonConstants.HEADER_INTERNAL_TOKEN) String token) {
-        if (!internalToken.equals(token)) {
-            throw new BizException(ErrorCode.FORBIDDEN);
-        }
+        internalAuth.requireValid(token);
         Question question = questionMapper.selectById(id);
         if (question == null || question.getType() != 3) {
             throw new BizException(ErrorCode.NOT_FOUND, "算法题不存在");

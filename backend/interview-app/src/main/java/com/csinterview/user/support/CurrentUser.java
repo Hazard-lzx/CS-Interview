@@ -14,13 +14,21 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class CurrentUser {
 
     public long userId() {
+        Long userId = optionalUserId();
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        return userId;
+    }
+
+    public Long optionalUserId() {
         var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attrs == null) {
-            throw new BizException(ErrorCode.UNAUTHORIZED);
+            return null;
         }
         String value = attrs.getRequest().getHeader(CommonConstants.HEADER_USER_ID);
         if (value == null || value.isBlank()) {
-            throw new BizException(ErrorCode.UNAUTHORIZED);
+            return null;
         }
         try {
             return Long.parseLong(value);

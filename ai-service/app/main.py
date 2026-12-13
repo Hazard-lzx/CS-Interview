@@ -15,16 +15,19 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
 
-from app import kafka_io, settings
+from app import kafka_io
 from app.common import ok, require_internal_token, sse_event, to_lc_messages  # noqa: F401 - 兼容旧引用
-from app.internal import KeyResolveError, report_usage, resolve_key
+from app.config import settings
+from app.internal import KeyResolveError, close_http_client, report_usage, resolve_key
 from app.llm import get_chat_model, usage_of
 from app.quiz_evaluate import EvaluateError, evaluate
+from app.schemas import ChatStreamRequest, KeyTestRequest, QuizEvaluateRequest
 from app import report_generate  # noqa: F401 - 导入即注册 ai.report.generate 消费者
 from app import plan_generate  # noqa: F401 - 导入即挂载 P8 周计划生成路由
 from app import resume_parse  # noqa: F401 - 导入即注册 ai.resume.parse 消费者
@@ -32,72 +35,43 @@ from app import resume_parse  # noqa: F401 - 导入即注册 ai.resume.parse 消
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger("ai-service")
 
-app = FastAPI(title="cs-interview ai-service", version="0.4.0")
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """统一管理 Kafka 后台任务与 LangGraph Checkpointer 的生命周期。"""
+    kafka_tasks: list[asyncio.Task] = []
+    interview_graph = None
+    try:
+        if settings.kafka_consumer_enabled:
+            # broker 不可达不阻塞启动，两个后台任务自行退避重连。
+            kafka_tasks = [
+                asyncio.create_task(kafka_io.ensure_producer_loop()),
+                asyncio.create_task(kafka_io.consume_loop()),
+            ]
+            application.state.kafka_tasks = kafka_tasks
+            logger.info("kafka background tasks scheduled, topics=%s", kafka_io.topics())
+
+        # Redis 不可用不阻塞其余 HTTP 接口启动。
+        from app.interview import graph as interview_graph
+
+        if await interview_graph.init_graph():
+            application.state.interview_graph_ready = True
+        yield
+    finally:
+        for task in kafka_tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await kafka_io.stop_producer()
+        await close_http_client()
+        if interview_graph is not None:
+            await interview_graph.close_graph()
 
 
-class KeyTestRequest(BaseModel):
-    """BYOK 四要素（来自 user 服务解密后的明文，仅内存使用）"""
-
-    provider: str
-    api_key: str = Field(alias="apiKey")
-    base_url: str = Field(alias="baseUrl")
-    model_name: str = Field(alias="modelName")
-
-    model_config = {"populate_by_name": True}
-
-
-class QuizEvaluateRequest(BaseModel):
-    """简答评分 HTTP 调试通道（正式链路走 Kafka，载荷不含 BYOK 四要素）"""
-
-    user_id: int = Field(alias="userId")
-    question_title: str = Field(alias="questionTitle")
-    reference_answer: str = Field(alias="referenceAnswer")
-    user_answer: str = Field(alias="userAnswer")
-
-    model_config = {"populate_by_name": True}
-
-
-class ChatMessage(BaseModel):
-    role: str  # system / user / assistant
-    content: str
-
-
-class ChatStreamRequest(BaseModel):
-    """通用流式补全（面试 SSE 编排在其上叠加 stage/interrupt 等业务事件）"""
-
-    messages: list[ChatMessage]
-    temperature: float = 0.7
-    max_tokens: int | None = Field(None, alias="maxTokens")
-
-    model_config = {"populate_by_name": True}
-
-
-@app.on_event("startup")
-async def startup() -> None:
-    if settings.KAFKA_CONSUMER_ENABLED:
-        # producer 启动与消费连接均为后台退避重试，broker 不可达不阻塞服务启动
-        app.state.kafka_tasks = [
-            asyncio.create_task(kafka_io.ensure_producer_loop()),
-            asyncio.create_task(kafka_io.consume_loop()),
-        ]
-        logger.info("kafka background tasks scheduled, topics=%s", kafka_io.topics())
-    # 面试图 + Redis Checkpointer（失败不阻塞启动，其余接口照常可用）
-    from app.interview import graph as interview_graph  # noqa: E402 - 延迟导入避免环
-
-    if await interview_graph.init_graph():
-        app.state.interview_graph_ready = True
-
-
-@app.on_event("shutdown")
-async def shutdown() -> None:
-    for task in getattr(app.state, "kafka_tasks", []):
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
-    await kafka_io.stop_producer()
-    from app.interview import graph as interview_graph  # noqa: E402 - 延迟导入避免环
-
-    await interview_graph.close_graph()
+app = FastAPI(
+    title="cs-interview ai-service",
+    version="0.4.0",
+    lifespan=lifespan,
+)
 
 
 @app.get("/health")
@@ -113,20 +87,20 @@ async def test_key(req: KeyTestRequest):
         # 每次测试独立 client（Key/baseUrl 可能不同；连通测试不复用业务缓存实例）
         from openai import AsyncOpenAI
 
-        client = AsyncOpenAI(
-            api_key=req.api_key,
+        async with AsyncOpenAI(
+            api_key=req.api_key.get_secret_value(),
             base_url=req.base_url,
             timeout=20.0,
             max_retries=0,
-        )
-        resp = await client.chat.completions.create(
-            model=req.model_name,
-            messages=[{"role": "user", "content": "ping"}],
-            max_tokens=1,
-        )
-        latency_ms = int((time.monotonic() - start) * 1000)
-        token_in = resp.usage.prompt_tokens if resp.usage else 0
-        token_out = resp.usage.completion_tokens if resp.usage else 0
+        ) as client:
+            resp = await client.chat.completions.create(
+                model=req.model_name,
+                messages=[{"role": "user", "content": "ping"}],
+                max_tokens=1,
+            )
+            latency_ms = int((time.monotonic() - start) * 1000)
+            token_in = resp.usage.prompt_tokens if resp.usage else 0
+            token_out = resp.usage.completion_tokens if resp.usage else 0
         # 日志只打 provider/模型/时延，严禁输出 api_key
         logger.info("key test ok provider=%s model=%s latency=%sms", req.provider, req.model_name, latency_ms)
         return ok({
@@ -173,26 +147,26 @@ async def chat_stream(
         "baseUrl": x_ai_base_url,
         "modelName": x_ai_model,
     }
-    if not req.messages:
-        raise HTTPException(status_code=422, detail="messages 不能为空")
     model = get_chat_model(key, temperature=req.temperature, max_tokens=req.max_tokens)
     messages = to_lc_messages(req.messages)
 
     async def gen():
         token_in = token_out = 0
         try:
-            async for chunk in model.astream(messages):
-                if isinstance(chunk.content, str) and chunk.content:
-                    yield sse_event("token", {"content": chunk.content})
-                if chunk.usage_metadata:
-                    token_in, token_out = usage_of(chunk)
-        except Exception as e:  # noqa: BLE001 - 流中失败以 error 事件收尾
-            logger.warning("chat stream failed: %s %s", type(e).__name__, str(e)[:200])
-            yield sse_event("error", {"code": 50100, "message": f"LLM 调用失败: {type(e).__name__}"})
-            return
-        if x_ai_key_id is not None and (token_in or token_out):
-            await report_usage(x_user_id, x_ai_key_id, token_in, token_out)
-        yield sse_event("message_done", {"tokenIn": token_in, "tokenOut": token_out})
+            try:
+                async for chunk in model.astream(messages):
+                    if isinstance(chunk.content, str) and chunk.content:
+                        yield sse_event("token", {"content": chunk.content})
+                    if chunk.usage_metadata:
+                        token_in, token_out = usage_of(chunk)
+            except Exception as e:  # noqa: BLE001 - 流中失败以 error 事件收尾
+                logger.warning("chat stream failed: %s %s", type(e).__name__, str(e)[:200])
+                yield sse_event("error", {"code": 50100, "message": f"LLM 调用失败: {type(e).__name__}"})
+            else:
+                yield sse_event("message_done", {"tokenIn": token_in, "tokenOut": token_out})
+        finally:
+            if x_ai_key_id is not None and (token_in or token_out):
+                await report_usage(x_user_id, x_ai_key_id, token_in, token_out)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 

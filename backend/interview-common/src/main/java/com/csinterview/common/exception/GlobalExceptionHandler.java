@@ -98,6 +98,7 @@ public class GlobalExceptionHandler {
             case 40100 -> HttpStatus.UNAUTHORIZED;
             case 40300 -> HttpStatus.FORBIDDEN;
             case 40400 -> HttpStatus.NOT_FOUND;
+            case 40900 -> HttpStatus.CONFLICT;
             case 42900 -> HttpStatus.TOO_MANY_REQUESTS;
             case 50100 -> HttpStatus.BAD_GATEWAY;
             case 50200 -> HttpStatus.SERVICE_UNAVAILABLE;

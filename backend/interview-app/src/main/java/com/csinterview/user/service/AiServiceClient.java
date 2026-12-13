@@ -1,13 +1,13 @@
 package com.csinterview.user.service;
 
 import com.csinterview.common.constant.CommonConstants;
+import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.exception.BizException;
 import com.csinterview.common.pojo.user.vo.KeyTestResultVO;
 import com.csinterview.common.result.ErrorCode;
 import com.csinterview.common.result.R;
 import com.csinterview.user.config.AiServiceProperties;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -33,9 +33,9 @@ public class AiServiceClient {
     private final RestClient restClient;
 
     public AiServiceClient(AiServiceProperties properties,
-                           @Value("${internal-token}") String internalToken) {
+                           InternalTokenProperties internalToken) {
         this.properties = properties;
-        this.internalToken = internalToken;
+        this.internalToken = internalToken.getToken();
         var requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder()
                         // uvicorn 等服务不支持 h2c 升级，JDK HttpClient 默认 HTTP/2 会产生 Invalid HTTP request

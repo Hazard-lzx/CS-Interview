@@ -5,6 +5,7 @@ import com.csinterview.common.pojo.plan.dto.ProfileUpdateDTO;
 import com.csinterview.common.pojo.plan.entity.UserProfile;
 import com.csinterview.plan.mapper.UserProfileMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -35,7 +36,19 @@ public class ProfileService {
         if (exists) {
             profileMapper.updateById(profile);
         } else {
-            profileMapper.insert(profile);
+            try {
+                profileMapper.insert(profile);
+            } catch (DuplicateKeyException e) {
+                UserProfile concurrent = get(userId);
+                if (concurrent == null) {
+                    throw e;
+                }
+                concurrent.setTargetPosition(profile.getTargetPosition());
+                concurrent.setExamDeadline(profile.getExamDeadline());
+                concurrent.setSelfLevel(profile.getSelfLevel());
+                profileMapper.updateById(concurrent);
+                return concurrent;
+            }
         }
         return profile;
     }

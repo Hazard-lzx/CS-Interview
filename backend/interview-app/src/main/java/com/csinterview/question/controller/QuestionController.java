@@ -8,10 +8,10 @@ import com.csinterview.common.pojo.question.vo.RandomQuestionVO;
 import com.csinterview.common.result.R;
 import com.csinterview.question.service.QuestionQueryService;
 import com.csinterview.question.service.QuestionRandomService;
+import com.csinterview.user.support.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +28,7 @@ public class QuestionController {
 
     private final QuestionQueryService questionQueryService;
     private final QuestionRandomService questionRandomService;
+    private final CurrentUser currentUser;
 
     /**
      * 题目详情：选择题含选项不含答案，算法题含示例用例
@@ -58,11 +59,11 @@ public class QuestionController {
                                             @RequestParam(required = false) Long userId,
                                             @RequestParam(required = false) Double weakRatio,
                                             @RequestParam(required = false) String skills,
-                                            @RequestParam(required = false) Double boostRatio,
-                                            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+                                            @RequestParam(required = false) Double boostRatio) {
         int effectiveCount = Math.min(Math.max(count, 1), 20);
         // 网关透传身份优先，避免前端传任意 userId
-        Long effectiveUserId = headerUserId != null ? headerUserId : userId;
+        Long authenticatedUserId = currentUser.optionalUserId();
+        Long effectiveUserId = authenticatedUserId != null ? authenticatedUserId : userId;
         return R.ok(questionRandomService.random(type, positionType, difficulty, kpId, effectiveCount,
                 excludeIds, effectiveUserId, weakRatio, skills, boostRatio));
     }

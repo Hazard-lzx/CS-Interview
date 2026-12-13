@@ -9,6 +9,7 @@ Kafka 消费 ai.report.generate（interview 生产于 final 事件后）：
 失败语义：LLM/业务失败回传 status=2；回调或内部服务瞬时失败抛回
 kafka_io 重试，耗尽后进入 DLQ，不会记录日志后提交 offset。
 """
+import asyncio
 import json
 import logging
 import re
@@ -16,7 +17,8 @@ import re
 from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app import kafka_io, settings
+from app import kafka_io
+from app.config import settings
 from app.internal import (
     KeyResolveError,
     TransientInternalError,
@@ -26,11 +28,14 @@ from app.internal import (
 )
 from app.interview import guards, prompts
 from app.interview.graph import get_graph
+from app.llm_output import as_dict, as_list, as_text, as_text_list
 from app.llm import get_chat_model, usage_of
+from app.prompt_safety import contains_injection_marker
+from app.scoring_audit import apply_score_audit
 
 logger = logging.getLogger("ai-service.report_generate")
 
-# 结构化输出四维（与 Java 侧 interview_report.dimension_scores 契约一致）
+# 兼容旧模型可能返回的四维分数；最终值由 scoring_audit 确定性覆盖
 DIMENSION_KEYS = ("basics", "depth", "coding", "expression")
 
 REPORT_MAX_TOKENS = 4096  # 2048 是按非推理模型校准；deepseek-v4-flash 输出含 reasoning token 会挤占预算导致 JSON 截断，翻倍留余量
@@ -66,22 +71,34 @@ def build_transcript_digest(messages: list) -> str:
     """对话节选（首尾各1条 + 每题候选人的完整回答）"""
     if not messages:
         return "（无对话记录）"
-    lines: list[str] = []
-    # 首条（开场白）
-    lines.append(f"[面试官] {_text(messages[0])[:200]}")
-
-    budget = TRANSCRIPT_MAX_CHARS
+    head = f"[面试官] {_text(messages[0])[:200]}"
+    tail = f"[面试官] {_text(messages[-1])[:200]}" if len(messages) > 1 else ""
+    lines: list[str] = [head]
+    reserved = len(head) + (len(tail) + 1 if tail else 0)
+    budget = max(0, TRANSCRIPT_MAX_CHARS - reserved)
     human_texts = [_text(m) for m in messages if getattr(m, "type", "") == "human"]
     for t in human_texts:
-        excerpt = t[:ANSWER_EXCERPT]
         if budget <= 0:
             break
-        lines.append(f"[候选人] {excerpt[:budget]}")
-        budget -= len(excerpt)
-    # 尾条（结束语）
-    if len(messages) > 1:
-        lines.append(f"[面试官] {_text(messages[-1])[:200]}")
-    return "\n".join(lines)
+        prefix = "[候选人] "
+        available = max(0, budget - len(prefix) - 1)
+        excerpt = t[:min(ANSWER_EXCERPT, available)]
+        if not excerpt:
+            break
+        line = prefix + excerpt
+        lines.append(line)
+        budget -= len(line) + 1
+    if tail:
+        lines.append(tail)
+    return "\n".join(lines)[:TRANSCRIPT_MAX_CHARS]
+
+
+def _optional_score(value) -> int | None:
+    """兼容旧模型返回的分数字段；非法或缺失时交给确定性审计。"""
+    try:
+        return max(0, min(100, int(round(float(value)))))
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------- 解析（容忍围栏与前后杂文，同 quiz_evaluate 风格） ----------------
@@ -107,60 +124,73 @@ def parse_report(content: str) -> dict:
         if not isinstance(data, dict):
             logger.warning("report parse failed (repaired non-dict), raw=%r", content[:500])
             raise ReportGenerateError("LLM 输出 JSON 解析失败")
+    if not isinstance(data, dict):
+        raise ReportGenerateError("LLM 输出顶层必须是 JSON 对象")
 
-    try:
-        overall = int(round(float(data["overall_score"])))
-    except (KeyError, TypeError, ValueError) as e:
-        raise ReportGenerateError("LLM 输出缺少有效 overall_score") from e
-    overall = max(0, min(100, overall))
-
-    dims_raw = data.get("dimension_scores") or {}
+    overall = _optional_score(data.get("overall_score"))
+    dims_raw = as_dict(data.get("dimension_scores"))
     dims = {}
     for k in DIMENSION_KEYS:
-        try:
-            dims[k] = max(0, min(100, int(round(float(dims_raw.get(k, overall))))))
-        except (TypeError, ValueError):
-            dims[k] = overall
+        value = _optional_score(dims_raw.get(k))
+        if value is not None:
+            dims[k] = value
 
     weaknesses = []
-    for w in data.get("weaknesses") or []:
+    for w in as_list(data.get("weaknesses")):
         if isinstance(w, dict) and (w.get("kp") or w.get("desc")):
-            weaknesses.append({"kp": str(w.get("kp") or ""), "desc": str(w.get("desc") or "")})
+            weaknesses.append({"kp": as_text(w.get("kp")), "desc": as_text(w.get("desc"))[:200]})
         elif isinstance(w, str):
             weaknesses.append({"kp": "", "desc": w[:200]})
     if not weaknesses:
         weaknesses.append({"kp": "综合", "desc": "本场面试未暴露明显短板"})
 
     reviews = []
-    for q in data.get("question_reviews") or []:
+    for q in as_list(data.get("question_reviews")):
         if isinstance(q, dict):
             reviews.append({
-                "title": str(q.get("title") or ""),
+                "title": as_text(q.get("title"))[:200],
                 "score": q.get("score"),
-                "oneLineComment": str(q.get("one_line_comment") or q.get("oneLineComment") or "")[:200],
+                "oneLineComment": as_text(
+                    q.get("one_line_comment") or q.get("oneLineComment")
+                )[:200],
                 "referenceAnswerLink": q.get("reference_answer_link") or q.get("referenceAnswerLink"),
             })
 
-    return {
-        "overallScore": overall,
-        "dimensionScores": dims,
-        "summary": str(data.get("summary") or "")[:600],
-        "strengths": [str(s)[:200] for s in data.get("strengths") or []][:10],
+    report = {
+        "summary": as_text(data.get("summary"))[:600],
+        "strengths": as_text_list(data.get("strengths"), limit=10, max_chars=200),
         "weaknesses": weaknesses[:10],
-        "suggestions": [str(s)[:300] for s in data.get("suggestions") or []][:5],
+        "suggestions": as_text_list(data.get("suggestions"), limit=5, max_chars=300),
         "questionReviews": reviews[:20],
     }
+    if overall is not None:
+        report["overallScore"] = overall
+    if dims:
+        report["dimensionScores"] = dims
+    return report
 
 
 # ---------------- 生成主流程 ----------------
 
 async def generate_report(user_id: int, thread_id: str) -> dict:
     """读 checkpointer → P5 生成 → 结构化报告 dict（camelCase，回调载荷字段）"""
-    graph = get_graph()  # RuntimeError（Redis 不可用）由调用方兜底
-    snapshot = await graph.aget_state({"configurable": {"thread_id": thread_id}})
-    if not snapshot.values:
-        raise ReportGenerateError(f"面试 checkpoint 不存在: {thread_id}")
-    values = snapshot.values
+    graph = await get_graph()  # 惰性重试后仍不可用则 RuntimeError，由调用方兜底
+    config = {"configurable": {"thread_id": thread_id}}
+    values = None
+    # final 在 finalize 节点发出；这里再短等一次 checkpoint 收敛，防跨服务投递乱序。
+    for attempt in range(21):
+        snapshot = await graph.aget_state(config)
+        if snapshot.values:
+            owner = str(snapshot.values.get("user_id") or "")
+            if owner != str(user_id):
+                raise ReportGenerateError("报告用户与会话用户不一致")
+            if snapshot.values.get("finished"):
+                values = snapshot.values
+                break
+        if attempt < 20:
+            await asyncio.sleep(0.1)
+    if values is None:
+        raise ReportGenerateError(f"面试 checkpoint 未完成或不存在: {thread_id}")
 
     scores_detail = build_scores_detail(values.get("scores") or [])
     transcript = build_transcript_digest(values.get("messages") or [])
@@ -170,6 +200,16 @@ async def generate_report(user_id: int, thread_id: str) -> dict:
         scores_detail=scores_detail,
         transcript_digest=transcript,
     )
+    answers = [
+        _text(m) for m in (values.get("messages") or [])
+        if getattr(m, "type", "") == "human"
+    ]
+    injection_hits = sum(contains_injection_marker(answer) for answer in answers)
+    if injection_hits:
+        logger.warning(
+            "prompt injection marker detected, stage=report_generate, hits=%s, action=guarded",
+            injection_hits,
+        )
 
     key = await resolve_key(user_id, usage="AI_INTERVIEW")
     model = get_chat_model(key, temperature=0.2, max_tokens=REPORT_MAX_TOKENS)
@@ -187,15 +227,24 @@ async def generate_report(user_id: int, thread_id: str) -> dict:
         if token_in or token_out:
             await report_usage(user_id, key["keyId"], token_in, token_out)
 
-    report = parse_report(getattr(resp, "content", "") or "")
-    # 证据校验用完整作答，不用 P5 prompt 里的节选
-    answers = [
-        _text(m) for m in (values.get("messages") or [])
-        if getattr(m, "type", "") == "human"
-    ]
-    report, guard_stats = guards.apply_report_guards(report, answers)
+    try:
+        report = parse_report(getattr(resp, "content", "") or "")
+        # 证据校验用完整作答，不用 P5 prompt 里的节选
+        report, guard_stats = guards.apply_report_guards(report, answers)
+    except ReportGenerateError:
+        raise
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        logger.warning("report output normalization failed: %s", type(e).__name__)
+        raise ReportGenerateError("LLM 输出字段结构非法") from e
+    # 总分/维度分/逐题分由结构化评分确定性复算，报告模型只负责文字叙述。
+    report, score_audit = apply_score_audit(report, values.get("scores") or [])
     if any(guard_stats.values()):
         logger.info("report guards thread=%s stats=%s", thread_id, guard_stats)
+    logger.info(
+        "report score audit thread=%s overall=%s weightedMean=%s questions=%s",
+        thread_id, score_audit["overallScore"],
+        score_audit["weightedMean10"], score_audit["questionCount"],
+    )
     return report
 
 
@@ -227,4 +276,4 @@ async def handle_report_generate(req: dict) -> None:
     await post_internal_report(payload)
 
 
-kafka_io.register(settings.TOPIC_REPORT_GENERATE, handle_report_generate)
+kafka_io.register(settings.topic_report_generate, handle_report_generate)

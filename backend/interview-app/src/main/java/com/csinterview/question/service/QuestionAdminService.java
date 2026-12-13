@@ -2,6 +2,7 @@ package com.csinterview.question.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.question.dto.QuestionAdminDTO;
 import com.csinterview.common.pojo.question.entity.KnowledgePoint;
@@ -46,7 +47,7 @@ public class QuestionAdminService {
     /** 管理端分页查询（含下架题；按岗位/类型/难度/状态过滤） */
     public PageResult<QuestionAdminVO> adminList(Long id, String positionType, Integer type,
                                                  Integer difficulty, Integer status,
-                                                 long offset, int pageSize) {
+                                                 PageParam pageParam) {
         LambdaQueryWrapper<Question> w = new LambdaQueryWrapper<Question>()
                 .eq(id != null, Question::getId, id)
                 .eq(StringUtils.hasText(positionType), Question::getPositionType, positionType)
@@ -58,7 +59,7 @@ public class QuestionAdminService {
         if (total == 0) {
             return PageResult.empty();
         }
-        w.last("LIMIT " + offset + "," + pageSize);
+        w.last("LIMIT " + pageParam.getOffset() + "," + pageParam.getEffectivePageSize());
         List<Question> questions = questionMapper.selectList(w);
         return PageResult.of(total, questions.stream().map(q -> assembleVO(q, false)).toList());
     }

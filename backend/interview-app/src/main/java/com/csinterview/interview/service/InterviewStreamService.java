@@ -12,6 +12,7 @@ import com.csinterview.common.pojo.judge.dto.JudgeSubmitDTO;
 import com.csinterview.common.pojo.judge.event.JudgeResultEvent;
 import com.csinterview.common.pojo.judge.vo.JudgeResultVO;
 import com.csinterview.common.result.ErrorCode;
+import com.csinterview.common.util.JsonUtils;
 import com.csinterview.common.result.R;
 import com.csinterview.interview.feign.JudgeSubmitClient;
 import com.csinterview.interview.mapper.InterviewMessageMapper;
@@ -272,7 +273,7 @@ public class InterviewStreamService {
     public long sendMessage(long userId, long sessionId, String requestId, String content) {
         InterviewSession session = sessionService.requireOwned(userId, sessionId);
         if (session.getStatus() != InterviewSessionService.STATUS_RUNNING) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "面试不在进行中");
+            throw new BizException(ErrorCode.CONFLICT, "面试不在进行中");
         }
         String clientRequestId = requestId == null ? "" : requestId.trim();
         if (clientRequestId.isBlank()) {
@@ -403,7 +404,7 @@ public class InterviewStreamService {
             markUserMessage(message.getId(), DISPATCH_FAILED);
             return;
         }
-        Map<String, Object> state = extractData(aiClient.state(session.getThreadId()));
+        Map<String, Object> state = extractData(aiClient.state(session.getThreadId(), session.getUserId()));
         if (processedMessageIds(state).contains(message.getClientRequestId())) {
             markUserMessage(message.getId(), DISPATCH_COMPLETED);
             return;
@@ -468,14 +469,23 @@ public class InterviewStreamService {
     public void codeSubmit(long userId, long sessionId, CodeSubmitDTO dto) {
         InterviewSession session = sessionService.requireOwned(userId, sessionId);
         if (session.getStatus() != InterviewSessionService.STATUS_RUNNING) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "面试不在进行中");
+            throw new BizException(ErrorCode.CONFLICT, "面试不在进行中");
         }
         boolean skip = "skip".equals(dto.getAction());
         if (!skip && (dto.getCode() == null || dto.getCode().isBlank())) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "提交代码不能为空");
+            throw new BizException(ErrorCode.BAD_REQUEST, "提交代码不能为空");
         }
         if (!skip && dto.getQuestionId() == null) {
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "缺少题目 ID");
+            throw new BizException(ErrorCode.BAD_REQUEST, "缺少题目 ID");
+        }
+        String clientRequestId = dto.getRequestId() == null ? "" : dto.getRequestId().trim();
+        if (clientRequestId.isBlank()) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "requestId 不能为空");
+        }
+        InterviewMessage existing = findRequestMessage(sessionId, clientRequestId);
+        if (existing != null) {
+            reuseCodeSubmit(existing, clientRequestId, dto, skip);
+            return;
         }
 
         Map<String, Object> body = new HashMap<>();
@@ -496,6 +506,31 @@ public class InterviewStreamService {
             return;
         }
 
+        InterviewMessage codeMsg = new InterviewMessage();
+        codeMsg.setSessionId(sessionId);
+        codeMsg.setRole(ROLE_USER);
+        codeMsg.setStage("coding");
+        codeMsg.setClientRequestId(clientRequestId);
+        codeMsg.setDispatchStatus(DISPATCH_COMPLETED);
+        int lines = dto.getCode().split("\n", -1).length;
+        codeMsg.setContent(String.format("（已提交代码 %s，%d 行，判题中…）", dto.getLanguage(), lines));
+        Map<String, Object> meta = new HashMap<>();
+        meta.put("type", "code_submit");
+        meta.put("language", dto.getLanguage());
+        meta.put("code", dto.getCode());
+        meta.put("questionId", dto.getQuestionId());
+        codeMsg.setMeta(JsonUtils.toJson(meta));
+        try {
+            messageMapper.insert(codeMsg);
+        } catch (DuplicateKeyException e) {
+            existing = findRequestMessage(sessionId, clientRequestId);
+            if (existing == null) {
+                throw e;
+            }
+            reuseCodeSubmit(existing, clientRequestId, dto, false);
+            return;
+        }
+
         // 1. 提交 judge 服务（同步 HTTP 排队即返回，异步判题）
         String submissionNo;
         try {
@@ -511,32 +546,40 @@ public class InterviewStreamService {
             submissionNo = r.getData().getSubmissionNo();
         } catch (FeignException e) {
             log.error("session={} 判题提交失败: {}", sessionId, e.getMessage());
+            messageMapper.deleteById(codeMsg.getId());
             // 上游错误体仍是 R 结构，透传真实业务文案（如"算法题不存在"），避免笼统归为服务不可用
             throw new BizException(ErrorCode.JUDGE_SANDBOX_ERROR.getCode(),
                     upstreamMessage(e, "判题服务暂不可用，请稍后重试"));
+        } catch (RuntimeException e) {
+            messageMapper.deleteById(codeMsg.getId());
+            throw e;
         }
 
-        // 2. 代码提交落库：正文为摘要（防超长代码刷屏），完整代码/提交号存 meta
-        //    （judgeResult 由 JudgeResultConsumer 判完后回填进 meta）
-        InterviewMessage codeMsg = new InterviewMessage();
-        codeMsg.setSessionId(sessionId);
-        codeMsg.setRole(ROLE_USER);
-        codeMsg.setStage("coding");
-        int lines = dto.getCode().split("\n", -1).length;
-        codeMsg.setContent(String.format("（已提交代码 %s，%d 行，判题中…）", dto.getLanguage(), lines));
-        Map<String, Object> meta = new HashMap<>();
-        meta.put("type", "code_submit");
-        meta.put("language", dto.getLanguage());
-        meta.put("code", dto.getCode());
-        meta.put("questionId", dto.getQuestionId());
+        // 2. 判题任务已创建，回填提交号；幂等占位行此前已落库
         meta.put("submissionNo", submissionNo);
-        codeMsg.setMeta(toJson(meta));
-        messageMapper.insert(codeMsg);
+        codeMsg.setMeta(JsonUtils.toJson(meta));
+        messageMapper.updateById(codeMsg);
 
         // 3. 通知前端判题中（judge_update：进度事件）
         emitterManager.send(sessionId, "judge_update",
                 Map.of("submissionNo", submissionNo, "status", "PENDING",
                         "message", "判题中…"));
+    }
+
+    private void reuseCodeSubmit(InterviewMessage existing, String clientRequestId,
+                                 CodeSubmitDTO dto, boolean skip) {
+        Map<String, Object> meta = readMeta(existing);
+        boolean sameRequest = !skip
+                && "code_submit".equals(meta.get("type"))
+                && dto.getLanguage().equals(String.valueOf(meta.get("language")))
+                && dto.getCode().equals(String.valueOf(meta.get("code")))
+                && String.valueOf(dto.getQuestionId()).equals(String.valueOf(meta.get("questionId")));
+        if (!sameRequest) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(),
+                    "requestId 已用于其他操作，请为新的代码提交生成新的 requestId");
+        }
+        log.info("code submit request reused, session={} requestId={} messageId={}",
+                existing.getSessionId(), clientRequestId, existing.getId());
     }
 
     /**
@@ -568,6 +611,11 @@ public class InterviewStreamService {
                 .like(InterviewMessage::getMeta, "\"" + event.getSubmissionNo() + "\"")
                 .orderByDesc(InterviewMessage::getId)
                 .last("LIMIT 1"));
+        if (codeMsg == null) {
+            log.warn("judge result 回填跳过：未找到 code_submit, session={} submissionNo={}",
+                    sessionId, event.getSubmissionNo());
+            return;
+        }
         Map<String, Object> meta = readMeta(codeMsg);
         String code = String.valueOf(meta.getOrDefault("code", ""));
         String language = String.valueOf(meta.getOrDefault("language", "java"));
@@ -577,17 +625,15 @@ public class InterviewStreamService {
                     event.getSubmissionNo(), sessionId);
             return;
         }
-        if (codeMsg != null) {
-            meta.put("judgeResult", buildJudgeResult(event, null));
-            InterviewMessage update = new InterviewMessage();
-            update.setId(codeMsg.getId());
-            update.setMeta(toJson(meta));
-            update.setContent(String.format("（已提交代码 %s，%s %d/%d）", language,
-                    event.getResult() == null ? "SE" : event.getResult(),
-                    event.getPassedCases() == null ? 0 : event.getPassedCases(),
-                    event.getTotalCases() == null ? 0 : event.getTotalCases()));
-            messageMapper.updateById(update);
-        }
+        meta.put("judgeResult", buildJudgeResult(event, null));
+        InterviewMessage update = new InterviewMessage();
+        update.setId(codeMsg.getId());
+        update.setMeta(JsonUtils.toJson(meta));
+        update.setContent(String.format("（已提交代码 %s，%s %d/%d）", language,
+                event.getResult() == null ? "SE" : event.getResult(),
+                event.getPassedCases() == null ? 0 : event.getPassedCases(),
+                event.getTotalCases() == null ? 0 : event.getTotalCases()));
+        messageMapper.updateById(update);
 
         // 2. SSE judge_update 推结果（前端展示用例通过情况）
         Map<String, Object> updateEvent = new HashMap<>();
@@ -708,7 +754,7 @@ public class InterviewStreamService {
         long sessionId = session.getId();
         Map<String, Object> state;
         try {
-            state = aiClient.state(session.getThreadId());
+            state = aiClient.state(session.getThreadId(), session.getUserId());
         } catch (HttpClientErrorException.NotFound e) {
             // Redis/checkpoint 丢失或上次 /start 失败：会话已标记进行中但 AI 侧无状态。
             // 这里按首次启动重新驱动，避免用户永远卡在“面试通道初始化失败”。
@@ -855,7 +901,7 @@ public class InterviewStreamService {
                         aiMsg.setRole(ROLE_AI);
                         aiMsg.setStage(stage);
                         aiMsg.setContent(aiText.toString());
-                        aiMsg.setMeta(toJson(Map.of(
+                aiMsg.setMeta(JsonUtils.toJson(Map.of(
                                 "tokenIn", data.getOrDefault("tokenIn", 0),
                                 "tokenOut", data.getOrDefault("tokenOut", 0))));
                         messageMapper.insert(aiMsg);
@@ -897,6 +943,9 @@ public class InterviewStreamService {
                         report.setWeaknesses("[]");
                         report.setSuggestions("[]");
                         report.setStatus(0);
+                        report.setGenerationDispatchAttempts(0);
+                        report.setGenerationNextAttemptAt(LocalDateTime.now());
+                        report.setGenerationDispatchedAt(null);
                         try {
                             reportMapper.insert(report);
                             created = true;
@@ -910,6 +959,10 @@ public class InterviewStreamService {
                     emitterManager.send(sessionId, "final", Map.of("reportStatus", "GENERATING"));
                     // 仅新建占位或上次生成失败（status=2）时发 Kafka，生成中/已完成不重复触发
                     boolean retryFailed = existing != null && Integer.valueOf(2).equals(existing.getStatus());
+                    if (retryFailed) {
+                        // 重新进入 outbox；即使本次 Kafka 失败，定时 relay 也会继续投递。
+                        reportMapper.requeueGenerationRequest(sessionId, LocalDateTime.now());
+                    }
                     if (created || retryFailed) {
                         reportProducer.sendReportGenerate(sessionId, ownerId, "interview-" + sessionId);
                     }
@@ -986,11 +1039,4 @@ public class InterviewStreamService {
         }
     }
 
-    private String toJson(Object v) {
-        try {
-            return objectMapper.writeValueAsString(v);
-        } catch (Exception e) {
-            return "{}";
-        }
-    }
 }

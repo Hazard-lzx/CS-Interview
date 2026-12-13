@@ -2,6 +2,7 @@ package com.csinterview.question.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
 import com.csinterview.common.pojo.question.entity.KnowledgePoint;
 import com.csinterview.common.pojo.question.entity.Question;
@@ -74,7 +75,7 @@ public class WrongBookService {
 
     /** 分页查询（status/errorTag/kpId/kpName 可选） */
     public PageResult<WrongBookVO> page(Long userId, Integer status, String errorTag, Long kpId, String kpName,
-                                        long pageNum, int pageSize) {
+                                        PageParam pageParam) {
         // 父知识点展开为自身 + 全部后代
         List<Long> filterKpIds = knowledgePointService.selfAndDescendantIds(kpId);
         long total = wrongBookMapper.countPage(userId, status, errorTag, filterKpIds, kpName);
@@ -82,7 +83,7 @@ public class WrongBookService {
             return PageResult.empty();
         }
         List<WrongBook> rows = wrongBookMapper.selectPage(userId, status, errorTag, filterKpIds, kpName,
-                (pageNum - 1) * pageSize, pageSize);
+                pageParam.getOffset(), (int) pageParam.getEffectivePageSize());
         List<Long> questionIds = rows.stream().map(WrongBook::getQuestionId).distinct().toList();
         Map<Long, Question> questions = questionIds.stream()
                 .collect(Collectors.toMap(id -> id, id -> questionMapper.selectById(id)));

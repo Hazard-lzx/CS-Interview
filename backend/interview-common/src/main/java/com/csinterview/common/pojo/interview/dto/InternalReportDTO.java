@@ -24,7 +24,7 @@ public class InternalReportDTO {
     /** 总分 0-100 */
     private Integer overallScore;
 
-    /** {"basics":..,"depth":..,"coding":..,"expression":..} */
+    /** 实际测到的维度；未测维度可缺失，例如无编程题时没有 coding */
     private Map<String, Integer> dimensionScores;
 
     private String summary;
@@ -40,6 +40,9 @@ public class InternalReportDTO {
 
     /** 逐题复盘 [{"title","score","oneLineComment"}] */
     private List<Map<String, Object>> questionReviews;
+
+    /** 总分计算依据（逐题权重、维度分、质量标记） */
+    private Map<String, Object> scoreBreakdown;
 
     /** status=2 时的失败原因 */
     private String error;

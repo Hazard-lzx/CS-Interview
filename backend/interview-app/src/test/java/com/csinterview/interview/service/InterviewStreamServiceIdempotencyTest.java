@@ -1,8 +1,10 @@
 package com.csinterview.interview.service;
 
 import com.csinterview.common.exception.BizException;
+import com.csinterview.common.pojo.interview.dto.CodeSubmitDTO;
 import com.csinterview.common.pojo.interview.entity.InterviewMessage;
 import com.csinterview.common.pojo.interview.entity.InterviewSession;
+import com.csinterview.common.pojo.judge.event.JudgeResultEvent;
 import com.csinterview.interview.feign.JudgeSubmitClient;
 import com.csinterview.interview.mapper.InterviewMessageMapper;
 import com.csinterview.interview.mapper.InterviewReportMapper;
@@ -24,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -80,6 +83,46 @@ class InterviewStreamServiceIdempotencyTest {
                 () -> service.sendMessage(7L, 30L, "request-1", "另一条回答"));
 
         verify(messageMapper, never()).insert(any());
+    }
+
+    @Test
+    void repeatedCodeSubmitReturnsBeforeCreatingAnotherJudgeTask() {
+        when(sessionService.requireOwned(7L, 30L)).thenReturn(runningSession());
+        InterviewMessage existing = userMessage("code-request-1", "code summary", "COMPLETED");
+        existing.setMeta("""
+                {"type":"code_submit","language":"java","code":"class Main {}","questionId":20}
+                """);
+        when(messageMapper.selectOne(any())).thenReturn(existing);
+        CodeSubmitDTO dto = new CodeSubmitDTO();
+        dto.setRequestId("code-request-1");
+        dto.setAction("submit");
+        dto.setQuestionId(20L);
+        dto.setLanguage("java");
+        dto.setCode("class Main {}");
+
+        service.codeSubmit(7L, 30L, dto);
+
+        verify(judgeSubmitClient, never()).submit(any(), anyLong());
+        verify(messageMapper, never()).insert(any());
+        verify(emitterManager, never()).send(anyLong(), anyString(), any());
+    }
+
+    @Test
+    void missingCodeSubmitDoesNotEmitJudgeUpdateOrDriveAi() {
+        when(sessionMapper.selectById(30L)).thenReturn(runningSession());
+        when(messageMapper.selectOne(any())).thenReturn(null);
+        JudgeResultEvent event = new JudgeResultEvent();
+        event.setSessionId(30L);
+        event.setUserId(7L);
+        event.setSubmissionNo("S-10");
+        event.setStatus("FINISHED");
+        event.setResult("AC");
+
+        service.resumeWithJudgeResult(event);
+
+        verifyNoInteractions(emitterManager);
+        verify(aiClient, never()).codeResult(anyString(), any(), any(), anyLong());
+        verify(messageMapper, never()).updateById(any());
     }
 
     private InterviewSession runningSession() {

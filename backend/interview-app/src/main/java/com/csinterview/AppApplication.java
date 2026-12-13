@@ -20,6 +20,7 @@ import org.springframework.context.annotation.ComponentScan;
 @SpringBootApplication
 @ComponentScan(basePackages = {
         "com.csinterview.user",
+        "com.csinterview.common.support",
         "com.csinterview.question",
         "com.csinterview.interview",
         "com.csinterview.plan"
