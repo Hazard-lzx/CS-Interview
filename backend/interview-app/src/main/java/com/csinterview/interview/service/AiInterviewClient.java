@@ -96,7 +96,7 @@ public class AiInterviewClient {
         return restClient.get()
                 .uri("/ai/interview/{threadId}/state", threadId)
                 .header(HEADER_INTERNAL_TOKEN, internalToken)
-                .header("X-User-Id", String.valueOf(userId))
+                .header(HEADER_USER_ID, String.valueOf(userId))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {
                 });

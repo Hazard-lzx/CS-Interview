@@ -1,5 +1,6 @@
 package com.csinterview.judge.controller;
 
+import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.exception.BizException;
 import com.csinterview.common.pojo.PageParam;
 import com.csinterview.common.pojo.PageResult;
@@ -32,7 +33,7 @@ public class JudgeController {
     /** 提交判题：排队即返回（前端 2s 轮询 GET /{submissionNo}） */
     @PostMapping
     public R<JudgeResultVO> submit(@Valid @RequestBody JudgeSubmitDTO dto,
-                                   @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+                                   @RequestHeader(value = CommonConstants.HEADER_USER_ID, required = false) Long userId) {
         requireLogin(userId);
         return R.ok(submitService.submit(userId, dto));
     }
@@ -40,14 +41,14 @@ public class JudgeController {
     /** 查询判题结果 */
     @GetMapping("/{submissionNo}")
     public R<JudgeResultVO> get(@PathVariable("submissionNo") String submissionNo,
-                                @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+                                @RequestHeader(value = CommonConstants.HEADER_USER_ID, required = false) Long userId) {
         requireLogin(userId);
         return R.ok(submitService.getByNo(userId, submissionNo));
     }
 
     /** 我的提交记录分页 ?questionId=&sessionId= */
     @GetMapping
-    public R<PageResult<JudgeResultVO>> list(@RequestHeader(value = "X-User-Id", required = false) Long userId,
+    public R<PageResult<JudgeResultVO>> list(@RequestHeader(value = CommonConstants.HEADER_USER_ID, required = false) Long userId,
                                              @RequestParam(required = false) Long questionId,
                                              @RequestParam(required = false) Long sessionId,
                                              PageParam pageParam) {

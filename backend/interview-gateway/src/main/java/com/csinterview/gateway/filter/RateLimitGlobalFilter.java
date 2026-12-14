@@ -7,6 +7,7 @@ import com.csinterview.gateway.config.RateLimitProperties;
 import com.csinterview.gateway.support.ApiRoutes;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -17,10 +18,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -29,12 +30,13 @@ import java.util.List;
  * <ul>
  *   <li>AI 相关接口（连通测试/面试）：默认 10 次/分钟/用户</li>
  *   <li>普通接口：默认 60 次/分钟/用户</li>
- *   <li>身份维度：已认证按 userId（Auth 过滤器已透传），白名单按客户端 IP</li>
+ *   <li>身份维度：已认证按 userId、白名单按 X-Client-IP（两者均由 Auth 过滤器透传）</li>
  *   <li>Redis 不可用时降级放行，不阻断业务</li>
  * </ul>
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
 
     /**
@@ -68,21 +70,15 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
             return allowed
             """;
 
+    /** TOKEN_BUCKET_LUA 的编译产物：无状态、线程安全，所有实例共用一份 */
+    private static final RedisScript<Long> TOKEN_BUCKET_SCRIPT = RedisScript.of(TOKEN_BUCKET_LUA, Long.class);
+
     private static final String CATEGORY_AI = "ai";
     private static final String CATEGORY_NORMAL = "normal";
 
     private final ReactiveStringRedisTemplate redisTemplate;
     private final RateLimitProperties properties;
     private final ObjectMapper objectMapper;
-    private final RedisScript<Long> script = RedisScript.of(TOKEN_BUCKET_LUA, Long.class);
-
-    public RateLimitGlobalFilter(ReactiveStringRedisTemplate redisTemplate,
-                                 RateLimitProperties properties,
-                                 ObjectMapper objectMapper) {
-        this.redisTemplate = redisTemplate;
-        this.properties = properties;
-        this.objectMapper = objectMapper;
-    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -95,14 +91,20 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
         String category = ai ? CATEGORY_AI : CATEGORY_NORMAL;
         int limit = ai ? properties.getAi() : properties.getNormal();
 
+        // 身份：已认证按 userId；白名单（登录/注册/刷新）无 token，用认证阶段写入的 X-Client-IP
+        // X-Client-IP 由 AuthGlobalFilter(order=-100) 无条件写入，正常必有值；
+        // 缺失说明链路被改坏，退化 unknown 会共用桶，但 key 至少不会塌缩成 null
         String userId = exchange.getRequest().getHeaders().getFirst(CommonConstants.HEADER_USER_ID);
-        String identity = (userId != null && !userId.isBlank()) ? userId : clientIp(exchange);
+        String clientIp = exchange.getRequest().getHeaders().getFirst(CommonConstants.HEADER_CLIENT_IP);
+        String identity = StringUtils.hasText(userId)
+                ? userId
+                : (StringUtils.hasText(clientIp) ? clientIp : "unknown");
         String key = "rl:" + category + ":" + identity;
         double ratePerSecond = (double) limit / properties.getWindowSeconds();
 
         // 注意：降级只包裹 Redis 调用本身；chain.filter 的下游异常（如 lb 503）不得被误判为 Redis 异常，
         // 否则会导致请求被重复转发
-        return redisTemplate.execute(script, List.of(key),
+        return redisTemplate.execute(TOKEN_BUCKET_SCRIPT, List.of(key),
                         List.of(String.valueOf(limit), String.valueOf(ratePerSecond), "1"))
                 .next()
                 .onErrorResume(e -> {
@@ -127,15 +129,6 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
                     + ErrorCode.RATE_LIMITED.getMessage() + "\"}").getBytes(StandardCharsets.UTF_8);
         }
         return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
-    }
-
-    private String clientIp(ServerWebExchange exchange) {
-        String xff = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            return xff.split(",")[0].trim();
-        }
-        InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
-        return remote != null ? remote.getAddress().getHostAddress() : "unknown";
     }
 
     @Override

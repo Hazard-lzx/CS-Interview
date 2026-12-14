@@ -1,5 +1,6 @@
 package com.csinterview.interview.feign;
 
+import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.pojo.judge.dto.JudgeSubmitDTO;
 import com.csinterview.common.pojo.judge.vo.JudgeResultVO;
 import com.csinterview.common.result.R;
@@ -21,5 +22,5 @@ public interface JudgeSubmitClient {
     /** 提交判题：排队即返回 {submissionNo, status=PENDING} */
     @PostMapping("/api/judge/submissions")
     R<JudgeResultVO> submit(@RequestBody JudgeSubmitDTO dto,
-                            @RequestHeader("X-User-Id") Long userId);
+                            @RequestHeader(CommonConstants.HEADER_USER_ID) Long userId);
 }

@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -21,12 +22,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -39,9 +40,13 @@ import java.util.UUID;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     private static final String BEARER_PREFIX = "Bearer ";
+
+    /** 透传 traceId 的最大长度：超长值重新生成，避免垃圾串污染日志与下游 key */
+    private static final int MAX_TRACE_ID_LENGTH = 64;
 
     /** 黑名单校验结果：UNAVAILABLE 与正常放行区分开，按 fail-closed 拒绝 */
     private enum BlacklistState {
@@ -52,22 +57,15 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     private final ObjectMapper objectMapper;
     private final ReactiveStringRedisTemplate redisTemplate;
 
-    public AuthGlobalFilter(JwtProperties jwtProperties, ObjectMapper objectMapper,
-                            ReactiveStringRedisTemplate redisTemplate) {
-        this.jwtProperties = jwtProperties;
-        this.objectMapper = objectMapper;
-        this.redisTemplate = redisTemplate;
-    }
-
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
 
-        // traceId：沿用上游值，否则生成
-        String traceId = Optional.ofNullable(request.getHeaders().getFirst(CommonConstants.HEADER_TRACE_ID))
-                .filter(s -> !s.isBlank())
-                .orElseGet(() -> UUID.randomUUID().toString().replace("-", ""));
+        // traceId：沿用上游值（长度受限），否则生成
+        String traceIdHeader = request.getHeaders().getFirst(CommonConstants.HEADER_TRACE_ID);
+        String traceId = StringUtils.hasText(traceIdHeader) && traceIdHeader.length() <= MAX_TRACE_ID_LENGTH
+                ? traceIdHeader : UUID.randomUUID().toString().replace("-", "");
 
         // 清除外部伪造的内部透传头，写入 traceId 与客户端 IP（IP 维度登录锁定依赖）
         ServerWebExchange mutated = exchange.mutate()
@@ -138,7 +136,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     /**
      * 客户端真实 IP：X-Forwarded-For 第一段（前置 Nginx 覆盖写入）→ 兜底 TCP 对端。
-     * 信任模型与 RateLimitGlobalFilter.clientIp 一致。
+     * 全项目唯一的 XFF 解析点：结果写入 X-Client-IP 供下游（限流、登录失败锁定）直接读取。
      */
     private String clientIp(ServerWebExchange exchange) {
         String xff = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
@@ -149,7 +147,8 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         return remote == null ? "unknown" : remote.getAddress().getHostAddress();
     }
 
-    private Mono<Void> reject(ServerWebExchange exchange, ErrorCode errorCode, HttpStatus status) {        ServerHttpResponse response = exchange.getResponse();
+    private Mono<Void> reject(ServerWebExchange exchange, ErrorCode errorCode, HttpStatus status) {
+        ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] body;
