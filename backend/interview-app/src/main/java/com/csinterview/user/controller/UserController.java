@@ -24,11 +24,12 @@ public class UserController {
     private final UserInfoService userInfoService;
     private final CurrentUser currentUser;
 
+    /** 获取当前登录用户信息（由网关透传的用户身份中解析 userId） */
     @GetMapping("/me")
     public R<UserVO> me() {
         return R.ok(userInfoService.me(currentUser.userId()));
     }
-
+    /** 更新当前登录用户信息，返回更新后的用户信息 */
     @PutMapping("/me")
     public R<UserVO> updateMe(@Valid @RequestBody UpdateMeDTO dto) {
         return R.ok(userInfoService.updateMe(currentUser.userId(), dto));

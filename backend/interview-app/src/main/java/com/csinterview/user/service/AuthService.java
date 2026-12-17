@@ -13,6 +13,7 @@ import com.csinterview.common.result.ErrorCode;
 import com.csinterview.common.util.JwtUtils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -29,6 +30,7 @@ import java.time.Instant;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
     /**
@@ -50,19 +52,13 @@ public class AuthService {
      * 不存在用户时用于等成本校验的哑哈希：与真实用户一样跑一次 BCrypt，
      * 消除「用户不存在响应明显更快」的时序枚举（启动时生成，不硬编码）
      */
-    private static final String DUMMY_PASSWORD_HASH =
-            new BCryptPasswordEncoder().encode("cs-interview-dummy-password");
+    private static final String DUMMY_PASSWORD_HASH = new BCryptPasswordEncoder().encode("cs-interview-dummy-password");
 
     private final UserMapper userMapper;
     private final JwtProperties jwtProperties;
     private final StringRedisTemplate redisTemplate;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public AuthService(UserMapper userMapper, JwtProperties jwtProperties, StringRedisTemplate redisTemplate) {
-        this.userMapper = userMapper;
-        this.jwtProperties = jwtProperties;
-        this.redisTemplate = redisTemplate;
-    }
 
     /**
      * 注册，返回新用户 ID

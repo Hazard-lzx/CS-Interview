@@ -31,12 +31,13 @@ public class AuthController {
 
     private final AuthService authService;
 
-    /** 注册，data 为新用户 ID */
+    /** 注册：返回新用户 ID */
     @PostMapping("/register")
     public R<Long> register(@Valid @RequestBody RegisterDTO dto) {
         return R.ok(authService.register(dto));
     }
 
+    /** 登录：校验用户名密码，成功返回 access/refresh 双 Token */
     @PostMapping("/login")
     public R<TokenVO> login(@Valid @RequestBody LoginDTO dto,
                             @RequestHeader(value = CommonConstants.HEADER_CLIENT_IP, required = false) String clientIp) {

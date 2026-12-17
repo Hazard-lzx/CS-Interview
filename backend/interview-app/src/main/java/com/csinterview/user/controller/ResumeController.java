@@ -34,7 +34,8 @@ public class ResumeController {
     private final ResumeService resumeService;
     private final CurrentUser currentUser;
 
-    @PostMapping
+    /** 上传简历文件 */
+       @PostMapping
     public R<ResumeVO> upload(@RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "请选择简历文件");
@@ -49,17 +50,20 @@ public class ResumeController {
         }
     }
 
-    @GetMapping
+    /** 获取用户所有简历列表 */
+       @GetMapping
     public R<List<ResumeVO>> list() {
         return R.ok(resumeService.list(currentUser.userId()));
     }
 
+    /** 获取用户指定简历详情 */
     @GetMapping("/{id}")
     public R<ResumeVO> detail(@PathVariable Long id) {
         return R.ok(resumeService.detail(currentUser.userId(), id));
     }
 
-    @PutMapping("/{id}")
+    /** 更新用户指定简历 */
+       @PutMapping("/{id}")
     public R<ResumeVO> update(@PathVariable Long id, @Valid @RequestBody ResumeUpdateDTO dto) {
         return R.ok(resumeService.update(currentUser.userId(), id, dto));
     }
@@ -70,12 +74,14 @@ public class ResumeController {
         return R.ok(resumeService.reparse(currentUser.userId(), id));
     }
 
+    /** 激活用户指定简历 */
     @PutMapping("/{id}/activate")
     public R<ResumeVO> activate(@PathVariable Long id) {
         return R.ok(resumeService.activate(currentUser.userId(), id));
     }
 
-    @DeleteMapping("/{id}")
+    /** 删除用户指定简历 */
+       @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         resumeService.delete(currentUser.userId(), id);
         return R.ok();

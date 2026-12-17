@@ -28,7 +28,7 @@ public final class CommonConstants {
     public static final String HEADER_AI_MODEL = "X-AI-Model";
     public static final String HEADER_AI_BASE_URL = "X-AI-Base-Url";
 
-    /** Key 主键（ai-service 用量回传与流式通道透传） */
+    /* ---------- Key 主键（ai-service 用量回传与流式通道透传） ---------- */
     public static final String HEADER_AI_KEY_ID = "X-AI-Key-Id";
 
     /* ---------- 用户角色 ---------- */

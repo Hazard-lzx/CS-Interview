@@ -3,90 +3,46 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { keyApi } from '@/api'
 import { loadCharts, type EChartsInstance } from '@/utils/chartLoader'
-import type { ApiKeyVO, KeyUsageVO, LlmCatalogVO, LlmModelVO, LlmProviderVO } from '@/types'
+import type { ApiKeyVO, KeyUsageVO, LlmCatalogVO, LlmProviderVO } from '@/types'
 
 /* ---------------- BYOK Key 管理 ---------------- */
-const CUSTOM_PROVIDER: LlmProviderVO = {
-  id: 'custom',
-  name: '自定义（OpenAI 兼容）',
-  baseUrl: '',
-  models: [],
-}
-// 目录接口失败时的兜底，仅保证平台下拉可用
-const FALLBACK_PROVIDERS: LlmProviderVO[] = [
-  { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', models: [] },
-  { id: 'bailian', name: '阿里云百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', models: [] },
-  { id: 'moonshot', name: 'Moonshot AI', baseUrl: 'https://api.moonshot.cn/v1', models: [] },
-  { id: 'zhipu', name: '智谱 GLM', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', models: [] },
-  { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', models: [] },
-  { id: 'siliconflow', name: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', models: [] },
-]
 const catalog = ref<LlmCatalogVO | null>(null)
 const keys = ref<ApiKeyVO[]>([])
 const keysLoading = ref(false)
 const keyDialog = ref(false)
 const editingId = ref<number | null>(null)
+const editingBaseUrl = ref('')
 const keySaving = ref(false)
 const keyForm = reactive({
   provider: 'deepseek',
   label: '',
   apiKey: '',
-  baseUrl: '',
   modelName: '',
   isDefault: false,
 })
 
 const providers = computed<LlmProviderVO[]>(() => {
-  const list = catalog.value?.providers?.length ? catalog.value.providers : FALLBACK_PROVIDERS
-  return [...list, CUSTOM_PROVIDER]
+  return catalog.value?.providers || []
 })
 // 编辑历史 Key 时，provider 可能已从目录移除，仍需展示原值
 const providerOptions = computed<LlmProviderVO[]>(() => {
   if (keyForm.provider && !providers.value.some((p) => p.id === keyForm.provider)) {
-    return [...providers.value, { id: keyForm.provider, name: keyForm.provider, baseUrl: '', models: [] }]
+    return [...providers.value, { id: keyForm.provider, name: keyForm.provider, baseUrl: editingBaseUrl.value }]
   }
   return providers.value
 })
-const currentProvider = computed(() => providers.value.find((p) => p.id === keyForm.provider) || null)
-const currentModels = computed<LlmModelVO[]>(() => currentProvider.value?.models || [])
-const isCustom = computed(() => keyForm.provider === 'custom')
-const selectedModel = computed(() => {
-  const value = keyForm.modelName.trim().toLowerCase()
-  if (!value) return null
-  return (
-    currentModels.value.find(
-      (m) => m.id.toLowerCase() === value || (m.aliases || []).some((a) => a.toLowerCase() === value),
-    ) || null
-  )
-})
+const currentProvider = computed(() => providerOptions.value.find((p) => p.id === keyForm.provider) || null)
 
-function defaultModelOf(provider: LlmProviderVO | null): string {
-  if (!provider?.models?.length) return ''
-  return provider.models.find((m) => m.recommended)?.id || provider.models[0].id
-}
-
-function priceText(model: LlmModelVO): string {
-  if (model.inputPricePerM == null && model.outputPricePerM == null) return ''
-  return `¥${model.inputPricePerM ?? 0} / ¥${model.outputPricePerM ?? 0} 每百万 token`
-}
-
-function onProviderChange(value: string) {
-  const provider = providers.value.find((p) => p.id === value)
-  if (!provider) return
-  if (value === CUSTOM_PROVIDER.id) {
-    keyForm.baseUrl = ''
-    keyForm.modelName = ''
-    return
-  }
-  keyForm.baseUrl = provider.baseUrl || ''
-  keyForm.modelName = defaultModelOf(provider)
+function onProviderChange() {
+  // 模型名不跟平台绑定，也不从服务端清单补全；切换平台后要求用户明确填写。
+  keyForm.modelName = ''
 }
 
 async function loadCatalog() {
   try {
     catalog.value = await keyApi.catalog()
   } catch {
-    /* 兜底目录已生效，拦截器会提示一次 */
+    /* 拦截器会提示；没有服务端平台目录时不展示可能过期的本地兜底项 */
   }
 }
 
@@ -104,13 +60,13 @@ async function loadKeys() {
 
 function openCreate() {
   editingId.value = null
-  const first = providers.value.find((p) => p.id !== CUSTOM_PROVIDER.id) || providers.value[0]
+  editingBaseUrl.value = ''
+  const first = providers.value[0]
   Object.assign(keyForm, {
-    provider: first?.id || 'deepseek',
+    provider: first?.id || '',
     label: '',
     apiKey: '',
-    baseUrl: first?.baseUrl || '',
-    modelName: defaultModelOf(first),
+    modelName: '',
     // 当前没有「默认且可用」的 Key 时，新建的 Key 直接作为默认，避免 AI 功能被锁死
     isDefault: !keys.value.some((k) => k.isDefault && k.status === 1),
   })
@@ -119,11 +75,11 @@ function openCreate() {
 
 function openKeyEdit(row: ApiKeyVO) {
   editingId.value = row.id
+  editingBaseUrl.value = row.baseUrl || ''
   Object.assign(keyForm, {
     provider: row.provider,
     label: row.label || '',
     apiKey: '',
-    baseUrl: row.baseUrl || '',
     modelName: row.modelName || '',
     isDefault: row.isDefault,
   })
@@ -131,6 +87,15 @@ function openKeyEdit(row: ApiKeyVO) {
 }
 
 async function saveKey() {
+  if (!keyForm.provider) {
+    ElMessage.warning('请选择平台')
+    return
+  }
+  const modelName = keyForm.modelName.trim()
+  if (!modelName) {
+    ElMessage.warning('请填写模型名')
+    return
+  }
   keySaving.value = true
   try {
     if (editingId.value == null) {
@@ -138,8 +103,7 @@ async function saveKey() {
         provider: keyForm.provider,
         label: keyForm.label || undefined,
         apiKey: keyForm.apiKey,
-        baseUrl: keyForm.baseUrl || undefined,
-        modelName: keyForm.modelName.trim() || undefined,
+        modelName,
         isDefault: keyForm.isDefault,
       })
       ElMessage.success('Key 已添加')
@@ -147,8 +111,7 @@ async function saveKey() {
       await keyApi.update(editingId.value, {
         label: keyForm.label || undefined,
         apiKey: keyForm.apiKey || undefined,
-        baseUrl: keyForm.baseUrl || undefined,
-        modelName: keyForm.modelName.trim() || undefined,
+        modelName,
         isDefault: keyForm.isDefault,
       })
       ElMessage.success('Key 已更新')
@@ -462,6 +425,9 @@ onBeforeUnmount(() => {
     <!-- 添加/编辑 Key -->
     <el-dialog v-model="keyDialog" :title="editingId == null ? '添加 API Key' : '编辑 API Key'" width="480px">
       <el-form label-width="90px">
+        <el-form-item label="标签">
+          <el-input v-model="keyForm.label" placeholder="如 我的 DeepSeek" maxlength="64" />
+        </el-form-item>
         <el-form-item label="平台">
           <el-select
             v-model="keyForm.provider"
@@ -472,8 +438,14 @@ onBeforeUnmount(() => {
             <el-option v-for="p in providerOptions" :key="p.id" :value="p.id" :label="p.name" />
           </el-select>
         </el-form-item>
-        <el-form-item label="标签">
-          <el-input v-model="keyForm.label" placeholder="如 我的 DeepSeek" maxlength="64" />
+        <el-form-item label="Base URL">
+          <div class="base-url-display" aria-readonly="true">
+            <span v-if="currentProvider?.baseUrl" class="base-url-text">{{ currentProvider.baseUrl }}</span>
+            <span v-else class="base-url-placeholder">选择平台后显示对应 Base URL</span>
+          </div>
+        </el-form-item>
+        <el-form-item label="模型">
+          <el-input v-model="keyForm.modelName" maxlength="64" placeholder="请输入模型名" />
         </el-form-item>
         <el-form-item label="API Key">
           <el-input
@@ -481,21 +453,6 @@ onBeforeUnmount(() => {
             :placeholder="editingId == null ? 'sk-...' : '留空则不修改'"
             show-password
           />
-        </el-form-item>
-        <el-form-item label="Base URL">
-          <el-input
-            v-model="keyForm.baseUrl"
-            :placeholder="isCustom
-              ? '必填，OpenAI 兼容 base URL'
-              : (currentProvider?.baseUrl ? `留空使用 ${currentProvider.baseUrl}` : 'OpenAI 兼容地址')"
-          />
-        </el-form-item>
-        <el-form-item label="模型">
-          <el-input v-model="keyForm.modelName" maxlength="64" placeholder="直接填写模型名，如 deepseek-chat" />
-          <div class="tip model-tip">
-            <template v-if="selectedModel">{{ priceText(selectedModel) }}</template>
-            <template v-else-if="isCustom">自定义接口必须填写模型名</template>
-          </div>
         </el-form-item>
         <el-form-item label="设为默认">
           <el-switch v-model="keyForm.isDefault" />
@@ -606,6 +563,31 @@ onBeforeUnmount(() => {
   display: block;
   margin: 4px 0 0;
   line-height: 1.5;
+}
+.base-url-display {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 11px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: var(--el-disabled-bg-color, #f5f7fa);
+  cursor: default;
+}
+.base-url-text,
+.base-url-placeholder {
+  font-size: 13px;
+  line-height: 20px;
+}
+.base-url-text {
+  color: var(--ci-text);
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  word-break: break-all;
+}
+.base-url-placeholder {
+  color: var(--ci-text-3);
 }
 .usage-chart {
   width: 100%;

@@ -51,13 +51,12 @@ export const keyApi = {
     provider: string
     label?: string
     apiKey: string
-    baseUrl?: string
-    modelName?: string
+    modelName: string
     isDefault?: boolean
   }) => post<ApiKeyVO>('/api/keys', dto),
   update: (
     id: number,
-    dto: { label?: string; apiKey?: string; baseUrl?: string; modelName?: string; isDefault?: boolean },
+    dto: { label?: string; apiKey?: string; modelName?: string; isDefault?: boolean },
   ) => put<ApiKeyVO>(`/api/keys/${id}`, dto),
   remove: (id: number) => del<void>(`/api/keys/${id}`),
   test: (id: number) => post<KeyTestResultVO>(`/api/keys/${id}/test`),

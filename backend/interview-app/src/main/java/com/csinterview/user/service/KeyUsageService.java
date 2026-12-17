@@ -6,6 +6,7 @@ import com.csinterview.common.pojo.user.entity.UserApiKey;
 import com.csinterview.common.pojo.user.vo.KeyUsageVO;
 import com.csinterview.user.mapper.KeyUsageStatMapper;
 import com.csinterview.user.mapper.UserApiKeyMapper;
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -19,19 +20,13 @@ import java.util.TreeMap;
  * Key 用量统计（日粒度累计与查询）
  */
 @Service
+@AllArgsConstructor
 public class KeyUsageService {
 
     private final KeyUsageStatMapper statMapper;
     private final UserApiKeyMapper keyMapper;
 
-    public KeyUsageService(KeyUsageStatMapper statMapper, UserApiKeyMapper keyMapper) {
-        this.statMapper = statMapper;
-        this.keyMapper = keyMapper;
-    }
-
-    /**
-     * 累加一次用量（连通测试成功 / ai-service 回传）
-     */
+    /**累加一次用量（连通测试成功 / ai-service 回传）*/
     public void record(long userId, long keyId, int callCount, long tokenIn, long tokenOut) {
         KeyUsageStat stat = new KeyUsageStat();
         stat.setUserId(userId);
@@ -43,9 +38,7 @@ public class KeyUsageService {
         statMapper.upsertDaily(stat);
     }
 
-    /**
-     * ai-service 用量回传入口：keyId 为空时兜底记到该用户当前默认 Key
-     */
+    /** ai-service 用量回传入口：keyId 为空时兜底记到该用户当前默认 Key*/
     public void recordWithFallback(long userId, Long keyId, int callCount, long tokenIn, long tokenOut) {
         if (keyId == null) {
             UserApiKey key = keyMapper.selectOne(Wrappers.<UserApiKey>lambdaQuery()
@@ -62,9 +55,7 @@ public class KeyUsageService {
         record(userId, keyId, callCount, tokenIn, tokenOut);
     }
 
-    /**
-     * 查询最近 N 天用量：按日汇总 + 按 Key 汇总
-     */
+    /**查询最近 N 天用量：按日汇总 + 按 Key 汇总*/
     public KeyUsageVO query(long userId, int days) {
         LocalDate start = LocalDate.now().minusDays(days - 1L);
         List<KeyUsageStat> stats = statMapper.selectList(Wrappers.<KeyUsageStat>lambdaQuery()
@@ -96,6 +87,8 @@ public class KeyUsageService {
         vo.setByKey(new ArrayList<>(keyMap.values()));
         return vo;
     }
+
+    /* ---------- 内部方法 ---------- */
 
     private KeyUsageVO.DailyUsage newDailyUsage(LocalDate date) {
         var usage = new KeyUsageVO.DailyUsage();

@@ -164,10 +164,11 @@
 - AI 生成周计划（按目标岗位与 deadline），计划项打卡
 
 ### 7. BYOK API Key 管理
-- 支持多平台：deepseek / 阿里云百炼 / moonshot / 智谱 / openai / 硅基流动 / 自定义 OpenAI 兼容地址
+- 支持从服务端平台目录选择 deepseek / 阿里云百炼 / moonshot / 智谱 / openai / 硅基流动
 - Key 服务端 AES 加密落库，前端仅脱敏回显；请求级注入，不落日志
 - 一键连通性测试（延迟 + token 消耗）、近 30 天按 Key / 按日用量统计
-- 平台目录接口下发预置 Base URL 与推荐模型，前端下拉即选
+- 平台目录接口只下发平台与对应 Base URL；模型名完全由用户填写，Base URL 仅只读展示
+- 平台目录配置在 `application.yml`，应用启动时校验并加载，修改后需要重启服务
 
 ### 8. 产品落地页
 - `/` 产品落地页：未登录可浏览能力介绍、使用流程与评分报告示例，登录后直达工作台；登录态路由守卫 + 站内 redirect 校验
@@ -215,10 +216,10 @@
 | marked + DOMPurify | - | 报告 Markdown 渲染与 XSS 清洗 |
 | SSE | - | 面试对话流式渲染 |
 
-### AI 模型（BYOK，任意 OpenAI 兼容平台）
+### AI 模型（BYOK，预置平台）
 | 平台 | 说明 |
 |------|------|
-| deepseek / 百炼 / moonshot / 智谱 / openai / 硅基流动 / custom | 用户自带 Key，可留空 Base URL 用平台预置值；custom 必须填兼容地址 |
+| deepseek / 百炼 / moonshot / 智谱 / openai / 硅基流动 | 用户自带 Key；从服务端平台目录选择，Base URL 只读展示并由服务端解析，模型名由用户自行填写 |
 
 ### 数据库 & 中间件
 | 组件 | 用途 |
@@ -476,7 +477,7 @@ MySQL schema 由 `docker/mysql/init/01-schema.sql` 一次性创建，其中已�
 | POST | /api/auth/logout | 登出（需 Authorization；access/refresh Token 进 Redis 黑名单） |
 | GET/PUT | /api/user/me | 当前用户信息 / 更新资料 |
 | GET/POST/PUT/DELETE | /api/keys | BYOK Key 管理（CRUD，脱敏回显） |
-| GET | /api/keys/catalog | 平台目录（预置 Base URL / 推荐模型） |
+| GET | /api/keys/catalog | 平台目录（平台与对应 Base URL） |
 | POST | /api/keys/{id}/test | Key 连通性测试 |
 | GET | /api/keys/usage | 近 N 天用量统计 |
 | POST/GET | /api/resumes | 简历上传（PDF/DOCX ≤10MB）/ 列表 |

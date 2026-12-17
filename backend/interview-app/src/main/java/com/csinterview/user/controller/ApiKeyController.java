@@ -7,7 +7,7 @@ import com.csinterview.common.pojo.user.vo.KeyTestResultVO;
 import com.csinterview.common.pojo.user.vo.KeyUsageVO;
 import com.csinterview.common.pojo.user.vo.LlmCatalogVO;
 import com.csinterview.common.result.R;
-import com.csinterview.user.catalog.LlmCatalogService;
+import com.csinterview.user.service.LlmCatalogService;
 import com.csinterview.user.service.ApiKeyService;
 import com.csinterview.user.service.KeyUsageService;
 import com.csinterview.user.support.CurrentUser;
@@ -42,27 +42,31 @@ public class ApiKeyController {
     private final LlmCatalogService catalogService;
     private final CurrentUser currentUser;
 
-    /** 模型目录：provider / model / 价格 / 推荐 / 别名（外部文件可热加载） */
+    /** 平台目录：平台名称与对应 Base URL */
     @GetMapping("/catalog")
     public R<LlmCatalogVO> catalog() {
         return R.ok(catalogService.getCatalog());
     }
 
+    /** 查询用户所有 Key 列表*/
     @GetMapping
     public R<List<ApiKeyVO>> list() {
         return R.ok(apiKeyService.list(currentUser.userId()));
     }
 
+    /** 创建新 Key */
     @PostMapping
     public R<ApiKeyVO> create(@Valid @RequestBody ApiKeySaveDTO dto) {
         return R.ok(apiKeyService.create(currentUser.userId(), dto));
     }
 
+    /** 更新 Key */
     @PutMapping("/{id}")
     public R<ApiKeyVO> update(@PathVariable Long id, @Valid @RequestBody ApiKeyUpdateDTO dto) {
         return R.ok(apiKeyService.update(currentUser.userId(), id, dto));
     }
 
+    /** 删除 Key */
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         apiKeyService.delete(currentUser.userId(), id);

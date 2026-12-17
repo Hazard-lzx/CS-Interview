@@ -1,4 +1,4 @@
-package com.csinterview.user.storage;
+package com.csinterview.user.client;
 
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;

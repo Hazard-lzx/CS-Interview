@@ -1,17 +1,16 @@
 package com.csinterview.common.pojo.user.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 新增 BYOK Key 请求
+ * 新增 BYOK Key 请求。
  */
 @Data
 public class ApiKeySaveDTO {
 
-    /** 由模型目录（llm-providers.json）动态校验 */
+    /** 平台 ID，必须是服务端平台目录中的一项 */
     @NotBlank
     @Size(max = 32)
     private String provider;
@@ -23,12 +22,8 @@ public class ApiKeySaveDTO {
     @Size(min = 8, max = 256)
     private String apiKey;
 
-    /** OpenAI 兼容 base url，空则用 provider 预置；custom 必填 */
-    @Size(max = 256)
-    @Pattern(regexp = "^https?://.+", message = "必须是合法的 http(s) 地址")
-    private String baseUrl;
-
-    /** 空则用 provider 预置默认模型 */
+    /** 模型名由用户直接提供，不依赖服务端模型清单 */
+    @NotBlank
     @Size(max = 64)
     private String modelName;
 

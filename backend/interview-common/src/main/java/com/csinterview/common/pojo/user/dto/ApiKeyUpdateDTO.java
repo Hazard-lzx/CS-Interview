@@ -1,16 +1,14 @@
 package com.csinterview.common.pojo.user.dto;
 
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 更新 BYOK Key 请求（apiKey 为空则保留原密文）
+ * 更新 BYOK Key 请求；apiKey 和 modelName 为空时保持原值。
  */
 @Data
 public class ApiKeyUpdateDTO {
 
-    /** 由模型目录（llm-providers.json）动态校验 */
     @Size(max = 32)
     private String provider;
 
@@ -20,10 +18,7 @@ public class ApiKeyUpdateDTO {
     @Size(min = 8, max = 256)
     private String apiKey;
 
-    @Size(max = 256)
-    @Pattern(regexp = "^https?://.+", message = "必须是合法的 http(s) 地址")
-    private String baseUrl;
-
+    /** 模型名由用户直接提供，不依赖服务端模型清单 */
     @Size(max = 64)
     private String modelName;
 

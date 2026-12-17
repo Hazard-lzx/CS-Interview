@@ -13,6 +13,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 public class CurrentUser {
 
+    /** 获取当前登录用户 ID */
     public long userId() {
         Long userId = optionalUserId();
         if (userId == null) {
@@ -21,6 +22,7 @@ public class CurrentUser {
         return userId;
     }
 
+    /** 获取当前登录用户 ID（可选） */
     public Long optionalUserId() {
         var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attrs == null) {

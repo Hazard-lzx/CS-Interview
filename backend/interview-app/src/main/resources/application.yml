@@ -3,7 +3,6 @@ server:
 
 spring:
   # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
-  # （不入 git，换机器/重新克隆需重建，缺失时占位符无法解析、启动直接报错）
   # 生产部署：SPRING_PROFILES_ACTIVE=prod，用同名环境变量注入
   profiles:
     active: dev
@@ -11,7 +10,6 @@ spring:
     name: interview-app
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 参数（utf8/时区/allowPublicKeyRetrieval）写在 dev 的完整 JDBC URL 里，勿省略
     url: ${MYSQL_URL}
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
@@ -61,8 +59,26 @@ jwt:
 byok:
   # AES-256-GCM 密钥（hex 编码，32 字节 = 64 个 hex 字符）
   aes-key: ${BYOK_AES_KEY}
-  # 可选：外部模型目录；配置后按文件修改时间热加载，留空用 classpath:llm-providers.json
-  catalog-path: ${LLM_CATALOG_PATH:}
+  catalog:
+    providers:
+      - id: deepseek
+        name: DeepSeek
+        base-url: https://api.deepseek.com/v1
+      - id: bailian
+        name: 阿里云百炼
+        base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      - id: moonshot
+        name: Moonshot AI
+        base-url: https://api.moonshot.cn/v1
+      - id: zhipu
+        name: 智谱 GLM
+        base-url: https://open.bigmodel.cn/api/paas/v4
+      - id: openai
+        name: OpenAI
+        base-url: https://api.openai.com/v1
+      - id: siliconflow
+        name: 硅基流动
+        base-url: https://api.siliconflow.cn/v1
 
 # ai-service 内网直连（容器内使用 Docker Compose 服务名，X-Internal-Token 鉴权）
 ai-service:
@@ -105,8 +121,7 @@ question:
     reconcile-enabled: true
     reconcile-interval-ms: 300000
 
-# 服务间共享密钥（/internal/** 端点与 ai-service 的 X-Internal-Token 校验共用，
-# 须与 judge / ai-service 一致）
+# 服务间共享密钥（/internal/** 端点与 ai-service 的 X-Internal-Token 校验共用，须与 judge / ai-service 一致
 internal:
   token: ${INTERNAL_TOKEN}
 

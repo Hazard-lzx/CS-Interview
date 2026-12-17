@@ -6,6 +6,7 @@ import com.csinterview.common.pojo.user.entity.User;
 import com.csinterview.common.pojo.user.vo.UserVO;
 import com.csinterview.common.result.ErrorCode;
 import com.csinterview.user.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
@@ -15,19 +16,18 @@ import java.util.stream.Stream;
  * 用户信息查询与更新
  */
 @Service
+@RequiredArgsConstructor
 public class UserInfoService {
 
     private final UserMapper userMapper;
 
-    public UserInfoService(UserMapper userMapper) {
-        this.userMapper = userMapper;
-    }
-
+    /** 查询用户信息*/
     public UserVO me(long userId) {
         return toVo(requireUser(userId));
     }
 
-    public UserVO updateMe(long userId, UpdateMeDTO dto) {
+    /** 更新用户信息*/
+       public UserVO updateMe(long userId, UpdateMeDTO dto) {
         requireUser(userId);
         // 全字段为 null 则跳过更新（MyBatis-Plus 非空字段才进 SET）
         boolean allNull = Stream.of(dto.getNickname(), dto.getEmail(), dto.getAvatar())
@@ -42,6 +42,8 @@ public class UserInfoService {
         }
         return me(userId);
     }
+
+    /* ---------- 内部方法 ---------- */
 
     private User requireUser(long userId) {
         User user = userMapper.selectById(userId);

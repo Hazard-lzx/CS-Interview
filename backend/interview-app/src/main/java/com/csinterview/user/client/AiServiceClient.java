@@ -1,4 +1,4 @@
-package com.csinterview.user.service;
+package com.csinterview.user.client;
 
 import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.config.InternalTokenProperties;

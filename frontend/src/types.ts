@@ -400,30 +400,13 @@ export interface ApiKeyVO {
   createdAt: string
 }
 
-export interface LlmModelVO {
-  id: string
-  name: string
-  recommended?: boolean
-  inputPricePerM?: number
-  outputPricePerM?: number
-  tag?: string
-  aliases?: string[]
-}
-
 export interface LlmProviderVO {
   id: string
   name: string
   baseUrl: string
-  docUrl?: string
-  keyHint?: string
-  keyPrefix?: string
-  models: LlmModelVO[]
 }
 
 export interface LlmCatalogVO {
-  version: number
-  updated?: string
-  note?: string
   providers: LlmProviderVO[]
 }
 
