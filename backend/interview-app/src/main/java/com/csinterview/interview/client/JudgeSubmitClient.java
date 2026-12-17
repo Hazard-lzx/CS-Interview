@@ -1,4 +1,4 @@
-package com.csinterview.interview.feign;
+package com.csinterview.interview.client;
 
 import com.csinterview.common.constant.CommonConstants;
 import com.csinterview.common.pojo.judge.dto.JudgeSubmitDTO;

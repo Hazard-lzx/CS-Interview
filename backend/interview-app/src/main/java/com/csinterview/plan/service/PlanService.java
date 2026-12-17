@@ -94,6 +94,8 @@ public class PlanService {
         planMapper.deleteById(planId);
     }
 
+    /* ---------- 内部方法 ---------- */
+
     private StudyPlan requireOwned(long userId, long planId) {
         StudyPlan plan = planMapper.selectById(planId);
         if (plan == null || !plan.getUserId().equals(userId)) {

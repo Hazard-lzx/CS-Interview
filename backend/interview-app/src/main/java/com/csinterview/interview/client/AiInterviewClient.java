@@ -1,4 +1,4 @@
-package com.csinterview.interview.service;
+package com.csinterview.interview.client;
 
 import com.csinterview.common.config.InternalTokenProperties;
 import com.csinterview.common.pojo.user.vo.KeyResolveVO;

@@ -34,6 +34,7 @@ public class DashboardService {
     private final KnowledgePointMapper knowledgePointMapper;
     private final JdbcTemplate jdbcTemplate;
 
+    /** 获取用户学习仪表盘 */
     public DashboardVO dashboard(long userId) {
         DashboardVO vo = new DashboardVO();
 

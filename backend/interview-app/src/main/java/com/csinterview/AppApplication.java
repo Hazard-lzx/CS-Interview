@@ -26,7 +26,7 @@ import org.springframework.context.annotation.ComponentScan;
         "com.csinterview.plan"
 })
 @ConfigurationPropertiesScan(basePackages = "com.csinterview.user.config")
-@EnableFeignClients(basePackages = "com.csinterview.interview.feign")
+@EnableFeignClients(basePackages = "com.csinterview.interview.client")
 @EnableScheduling
 @MapperScan({
         "com.csinterview.user.mapper",

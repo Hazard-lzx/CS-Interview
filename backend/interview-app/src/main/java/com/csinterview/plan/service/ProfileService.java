@@ -17,12 +17,13 @@ public class ProfileService {
 
     private final UserProfileMapper profileMapper;
 
+    /** 获取用户备考画像 */
     public UserProfile get(long userId) {
         return profileMapper.selectOne(new LambdaQueryWrapper<UserProfile>()
                 .eq(UserProfile::getUserId, userId));
     }
 
-    /** UPSERT（uk_user） */
+    /** 更新用户备考画像 */
     public UserProfile update(long userId, ProfileUpdateDTO dto) {
         UserProfile profile = get(userId);
         boolean exists = profile != null;

@@ -3,7 +3,6 @@ server:
 
 spring:
   # 本地开发默认激活 dev profile：下方 ${占位符} 由 application-dev.yml 覆盖
-  # （不入 git，换机器/重新克隆需重建，缺失时占位符无法解析、启动直接报错）
   # 生产部署：SPRING_PROFILES_ACTIVE=prod，用同名环境变量注入
   profiles:
     active: dev
@@ -11,7 +10,6 @@ spring:
     name: interview-judge
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 参数（utf8/时区/allowPublicKeyRetrieval）写在 dev 的完整 JDBC URL 里，勿省略
     url: ${MYSQL_URL}
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
@@ -44,7 +42,7 @@ app:
   service:
     url: ${APP_SERVICE_URL:http://127.0.0.1:8081}
 
-# go-judge 沙箱（criyle/executorserver，虚机 Docker 部署）
+# go-judge 沙箱地址
 gojudge:
   base-url: ${GOJUDGE_ADDR}
 

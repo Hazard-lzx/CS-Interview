@@ -24,11 +24,13 @@ public class ProfileController {
     private final ProfileService profileService;
     private final CurrentUser currentUser;
 
+    /** 获取用户备考画像 */
     @GetMapping
     public R<UserProfile> get() {
         return R.ok(profileService.get(currentUser.userId()));
     }
 
+    /** 更新用户备考画像 */
     @PutMapping
     public R<UserProfile> update(@Valid @RequestBody ProfileUpdateDTO dto) {
         return R.ok(profileService.update(currentUser.userId(), dto));

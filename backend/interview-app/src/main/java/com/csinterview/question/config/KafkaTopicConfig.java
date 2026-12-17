@@ -24,61 +24,73 @@ public class KafkaTopicConfig {
     public static final String TOPIC_RESUME_PARSE_DLQ = TOPIC_RESUME_PARSE + ".dlq";
     public static final String TOPIC_REPORT_GENERATE_DLQ = TOPIC_REPORT_GENERATE + ".dlq";
 
+    /** 刷题评价事件 */
     @Bean
     public NewTopic quizEvaluateTopic() {
         return TopicBuilder.name(TOPIC_QUIZ_EVALUATE).partitions(3).replicas(1).build();
     }
 
+    /** 刷题结果事件 */
     @Bean
     public NewTopic quizResultTopic() {
         return TopicBuilder.name(TOPIC_QUIZ_RESULT).partitions(3).replicas(1).build();
     }
 
+    /** 行为事件 */
     @Bean
     public NewTopic behaviorEventTopic() {
         return TopicBuilder.name(TOPIC_BEHAVIOR_EVENT).partitions(3).replicas(1).build();
     }
 
+    /** 刷题结果事件 DLQ */
     @Bean
     public NewTopic quizResultDlqTopic() {
         return TopicBuilder.name(TOPIC_QUIZ_RESULT_DLQ).partitions(3).replicas(1).build();
     }
 
+    /** 行为事件 DLQ */
     @Bean
     public NewTopic behaviorEventDlqTopic() {
         return TopicBuilder.name(TOPIC_BEHAVIOR_EVENT_DLQ).partitions(3).replicas(1).build();
     }
 
+    /** 判题结果事件 */
     @Bean
     public NewTopic judgeResultTopic() {
         return TopicBuilder.name(TOPIC_JUDGE_RESULT).partitions(3).replicas(1).build();
     }
 
+    /** 判题结果事件 DLQ */
     @Bean
     public NewTopic judgeResultDlqTopic() {
         return TopicBuilder.name(TOPIC_JUDGE_RESULT_DLQ).partitions(3).replicas(1).build();
     }
 
+    /** 简历解析事件 */
     @Bean
     public NewTopic resumeParseTopic() {
         return TopicBuilder.name(TOPIC_RESUME_PARSE).partitions(3).replicas(1).build();
     }
 
+    /** 生成报告事件 */
     @Bean
     public NewTopic reportGenerateTopic() {
         return TopicBuilder.name(TOPIC_REPORT_GENERATE).partitions(3).replicas(1).build();
     }
 
+    /** 刷题评价事件 DLQ */
     @Bean
     public NewTopic quizEvaluateDlqTopic() {
         return TopicBuilder.name(TOPIC_QUIZ_EVALUATE_DLQ).partitions(3).replicas(1).build();
     }
 
+    /** 简历解析事件 DLQ */
     @Bean
     public NewTopic resumeParseDlqTopic() {
         return TopicBuilder.name(TOPIC_RESUME_PARSE_DLQ).partitions(3).replicas(1).build();
     }
 
+    /** 生成报告事件 DLQ */
     @Bean
     public NewTopic reportGenerateDlqTopic() {
         return TopicBuilder.name(TOPIC_REPORT_GENERATE_DLQ).partitions(3).replicas(1).build();

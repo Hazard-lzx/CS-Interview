@@ -20,6 +20,7 @@ public class DashboardController {
     private final DashboardService dashboardService;
     private final CurrentUser currentUser;
 
+    /** 获取用户学习仪表盘 */
     @GetMapping
     public R<DashboardVO> dashboard() {
         return R.ok(dashboardService.dashboard(currentUser.userId()));

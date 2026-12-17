@@ -52,7 +52,6 @@ public class PlanGenerateService {
     private final StudyPlanMapper planMapper;
     private final PlanItemMapper itemMapper;
     private final UserProfileMapper profileMapper;
-    private final MasteryService masteryService;
     private final DashboardService dashboardService;
     private final ObjectMapper objectMapper;
     private final AiServiceProperties aiServiceProperties;
